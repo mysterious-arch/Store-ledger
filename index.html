@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Store ledger</title>
+<meta name="theme-color" content="#0f766e">
+<meta name="description" content="Store ledger: keep track of customers, suppliers, bills and payments, and show a payment QR.">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Figtree:wght@400;500;600&display=swap">
+<script src="/supabase.js"></script>
+<script src="/qrcode.js"></script>
+<style>
+:root{--bg:#eef2f1;--panel:#fff;--ink:#14282b;--mute:#5b6f72;--line:#d5dfde;--accent:#0f766e;--accent-ink:#fff;--bad:#b42318;--warn:#b45309;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1a1c;--panel:#16272a;--ink:#e6f0ef;--mute:#9bb0b2;--line:#27403f;--accent:#2dd4bf;--accent-ink:#06201d;--bad:#f97066;--warn:#fbbf24;color-scheme:dark}}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1040px;margin:0 auto;padding:16px 16px 100px}
+h1,h2,.big{font-family:"Bricolage Grotesque",Figtree,system-ui,sans-serif;margin:0}
+h1{font-size:1.5rem}h2{font-size:1.1rem;margin-bottom:10px}
+.sub{color:var(--mute);font-size:.88rem}
+.top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+input,select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font:inherit;color:inherit}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.f{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-bottom:10px}
+.btn{cursor:pointer;border:1px solid var(--line);background:var(--panel);color:inherit;border-radius:6px;padding:8px 12px;font:inherit;font-weight:500}
+.btn.p{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+.btn.s{padding:4px 9px;font-size:.85rem}.btn.d{color:var(--bad)}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+nav button{cursor:pointer;border:1px solid var(--line);background:var(--panel);color:inherit;border-radius:20px;padding:7px 16px;font:inherit;font-weight:500}
+nav button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.cards{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-bottom:16px}
+.card{cursor:pointer;text-align:left;background:var(--panel);color:inherit;border:1px solid var(--line);border-radius:10px;padding:14px;font:inherit}
+.card:hover{border-color:var(--accent)}
+.card .big{font-size:1.5rem;font-weight:700;display:block;margin-top:2px}
+.two{display:grid;gap:16px;grid-template-columns:1fr}
+@media(min-width:860px){.two{grid-template-columns:320px 1fr;align-items:start}.three{grid-template-columns:repeat(2,1fr)!important}}
+.three{display:grid;gap:16px;grid-template-columns:1fr}
+.it{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:10px 0;border-top:1px solid var(--line)}
+.it.click{cursor:pointer}.it.sel .t{color:var(--accent)}
+.t{font-weight:600}.m{color:var(--mute);font-size:.85rem}.r{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.acts{grid-column:1/-1;display:flex;gap:8px;margin-top:4px}
+.bad{color:var(--bad)}.warn{color:var(--warn)}.ok{color:var(--mute)}
+.empty{color:var(--mute);padding:14px 0;text-align:center}
+.err{color:var(--bad);font-size:.85rem;min-height:1em}
+dialog{border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);padding:12px;max-width:min(94vw,720px);width:100%}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+dialog img{max-width:100%;max-height:70vh;display:block;margin:0 auto 10px;border-radius:6px}
+dialog iframe{width:100%;height:65vh;border:0;margin-bottom:10px}
+.who{display:flex;gap:10px;align-items:center;min-width:0}
+.av{width:40px;height:40px;border-radius:50%;background:var(--line);display:grid;place-items:center;font-weight:600;overflow:hidden;flex:none}
+.av.lg{width:56px;height:56px;font-size:1.3rem}
+.av img{width:100%;height:100%;object-fit:cover}
+#fab{position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:flex-start;gap:10px;z-index:5}
+#fabmenu{display:flex;flex-direction:column;gap:8px}
+#fabmenu .btn{background:var(--accent);color:var(--accent-ink);border:2px solid var(--accent-ink);font-weight:700;font-size:1rem;padding:12px 22px;border-radius:999px;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+#fabmenu .btn:active{transform:scale(.97)}
+#fabbtn{width:56px;height:56px;border-radius:50%;border:0;background:var(--accent);color:var(--accent-ink);font-size:2rem;line-height:1;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+#adlg,#edlg,#paydlg,#bkdlg{max-width:420px}
+#bkhint{font-size:.85rem;color:var(--warn,#d97706);margin-bottom:8px}
+#bkdlg h3{margin:16px 0 4px;font-size:1rem}
+#bkdlg .col{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+.bsd{display:grid;grid-template-columns:.8fr 1.5fr 1.1fr;gap:6px}
+#syncbar select{width:auto;padding:4px 6px;font-size:.8rem}
+#syncbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;font-size:.85rem;color:var(--mute)}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;background:var(--mute);flex:none}
+.dot.ok{background:#16a34a}.dot.warn{background:var(--warn,#d97706)}.dot.bad{background:var(--bad)}
+#serr{font-size:.85rem;margin-bottom:8px}
+#pendbox .panel{border:2px solid var(--warn,#d97706);margin-bottom:12px}
+#nav .paynow{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700;margin-left:auto}
+#payamt{font-size:1.8rem;font-weight:700;text-align:center}
+.chips{display:flex;gap:8px;margin:8px 0;flex-wrap:wrap}.chips .btn{flex:1}
+#payout{text-align:center;margin:14px 0 6px}
+#payqr{background:#fff;padding:12px;border-radius:12px;display:inline-block;line-height:0}
+#payqr:empty{display:none}
+#payqr svg{width:min(260px,66vw);height:min(260px,66vw)}
+#paytot{font-size:1.3rem;font-weight:700;margin-top:8px}
+#paydlg details{margin:10px 0}#paydlg summary{cursor:pointer;color:var(--mute)}
+#paydlg label{display:block;font-size:.85rem;color:var(--mute);margin:10px 0 4px}
+#paydlg textarea{width:100%;min-height:80px;font-size:.8rem;padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-family:inherit;color:inherit}
+.back{display:none;margin-bottom:10px}
+@media(max-width:859px){.back{display:inline-block}}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div><h1>Store ledger</h1>
+      <div class="sub" id="who" hidden><span id="email"></span> <button class="btn s" id="signout" type="button">Sign out</button></div></div>
+    <div class="err" id="msg" role="alert"></div>
+  </div>
+
+  <section class="panel" id="auth" style="max-width:380px;margin:24px auto">
+    <h2>Sign in to your store</h2>
+    <div class="f" style="grid-template-columns:1fr"><input id="aem" type="email" placeholder="Email" autocomplete="email" aria-label="Email"><input id="apw" type="password" placeholder="Password (6 or more characters)" autocomplete="current-password" aria-label="Password"></div>
+    <div class="err" id="amsg"></div>
+    <div class="f"><button class="btn p" id="signin" type="button">Sign in</button><button class="btn" id="signup" type="button">Create account</button></div>
+  </section>
+
+  <div id="app" hidden>
+    <div id="syncbar"><span class="dot ok" id="sdot"></span><span id="stxt"></span><button class="btn s" id="ssync" type="button">Sync now</button><button class="btn s" id="bkopen" type="button">Backup</button><select id="datefmt" aria-label="Date style"><option value="bs-en">Nepali date (7 Poush 2083)</option><option value="bs-ne">नेपाली मिति (७ पौष २०८३)</option><option value="ad">English date (22 Dec 2026)</option></select></div>
+  <div class="err" id="serr" role="status"></div>
+  <div id="bkhint"></div>
+  <div id="pendbox"></div>
+  <nav id="nav"><button data-t="dash">Dashboard</button><button data-t="activity">Activity</button><button data-t="supplier">Suppliers</button><button data-t="customer">Customers</button><button class="paynow" id="paynow" type="button">Pay now</button></nav>
+
+    <section id="v-dash">
+      <div class="cards" id="cards"></div>
+      <div id="recent"></div>
+      <div class="three" id="lists"></div>
+      <div class="three" id="aging"></div>
+    </section>
+
+    <section id="v-activity" hidden>
+      <div class="panel">
+        <h2>Activity</h2>
+        <div class="sub">All entries and new accounts, newest first, grouped by date.</div>
+        <div id="alist" style="margin-top:8px"></div>
+      </div>
+    </section>
+
+    <section id="v-party" hidden>
+      <div class="two">
+        <div class="panel" id="plistpanel">
+          <h2 id="ptitle"></h2>
+          <input id="psearch" type="search" placeholder="Search by name, phone or address" aria-label="Search accounts" style="margin-top:14px">
+          <div id="plist" style="margin-top:8px"></div>
+        </div>
+        <div class="panel" id="pdetail" hidden>
+          <button class="btn s back" id="pback" type="button">&larr; Back to list</button>
+          <div class="who" style="margin-bottom:6px"><div id="dav"></div><h2 id="dname" style="margin:0"></h2></div>
+          <div class="sub" id="dnick"></div>
+          <div class="sub" id="daddr"></div>
+          <div style="margin:6px 0 4px"><button class="btn s" id="pedit" type="button">Edit account</button> <button class="btn s p" id="dpay" type="button">Pay now</button></div>
+          <div class="big" id="dbal" style="font-size:1.8rem;font-weight:700"></div>
+          <div class="sub" id="dsub" style="margin-bottom:12px"></div>
+          <div class="f"><select id="ttype" aria-label="Type"></select><input id="tamt" type="number" min="0" step="any" placeholder="Amount" aria-label="Amount"></div>
+          <div class="f" style="grid-template-columns:1fr"><div id="tdate" role="group" aria-label="Date"></div></div>
+          <div class="f"><input id="tref" placeholder="Bill number (optional)" aria-label="Bill number"><input id="tnote" placeholder="Note (optional)" aria-label="Note"></div>
+          <div class="sub" style="margin:2px 0 4px">Bill photo of any size (shrunk automatically) or PDF up to 4 MB, optional</div>
+          <div class="f"><input id="tbill" type="file" accept="image/*,application/pdf" aria-label="Bill photo or PDF"></div>
+          <button class="btn p" id="tadd" type="button">Save entry</button>
+          <input id="tsearch" type="search" placeholder="Search bill number or note" aria-label="Search entries" style="margin-top:14px">
+          <div id="tlist" style="margin-top:8px"></div>
+          <button class="btn s d" id="pdel" type="button" style="margin-top:14px">Delete this account</button>
+        </div>
+      </div>
+    </section>
+    <div id="fab">
+      <div id="fabmenu" hidden><button class="btn" type="button" data-k="customer">Add customer</button><button class="btn" type="button" data-k="supplier">Add supplier</button></div>
+      <button id="fabbtn" type="button" aria-label="Add customer or supplier" aria-expanded="false">+</button>
+    </div>
+  </div>
+</main>
+<dialog id="adlg">
+  <h2 id="atitle"></h2>
+  <div class="f" style="grid-template-columns:1fr"><input id="pname" placeholder="Name" aria-label="Name"><input id="pnick" placeholder="Nickname (optional)" aria-label="Nickname"><input id="pphone" type="tel" placeholder="Phone (optional)" aria-label="Phone"><input id="paddr" placeholder="Address (optional)" aria-label="Address"></div>
+  <div class="sub" id="phint" style="margin:2px 0 4px">Photo (optional, any size, shrunk automatically)</div>
+  <div class="f" style="grid-template-columns:1fr"><input id="pphoto" type="file" accept="image/*" aria-label="Account photo"></div>
+  <div class="err" id="aerr" role="alert"></div>
+  <div class="f"><button class="btn p" id="asave" type="button">Save</button><button class="btn" id="acancel" type="button">Cancel</button></div>
+</dialog>
+<dialog id="edlg">
+  <h2>Edit entry</h2>
+  <div class="f"><select id="etype" aria-label="Type"></select><input id="eamt" type="number" min="0" step="any" placeholder="Amount" aria-label="Amount"></div>
+  <div class="f" style="grid-template-columns:1fr"><div id="edate" role="group" aria-label="Date"></div></div>
+  <div class="f"><input id="eref" placeholder="Bill number (optional)" aria-label="Bill number"><input id="enote" placeholder="Note (optional)" aria-label="Note"></div>
+  <div class="sub" style="margin:2px 0 4px">Replace the bill photo or PDF (optional)</div>
+  <div class="f" style="grid-template-columns:1fr"><input id="ebill" type="file" accept="image/*,application/pdf" aria-label="New bill photo or PDF"></div>
+  <div class="err" id="eerr" role="alert"></div>
+  <div class="f"><button class="btn p" id="esave" type="button">Save changes</button><button class="btn" id="ecancel" type="button">Cancel</button></div>
+</dialog>
+<dialog id="bkdlg">
+  <h2>Backup &amp; restore</h2>
+  <div class="sub" id="bkinfo"></div>
+  <div class="sub" style="margin-top:6px">Keep a copy on your phone, Google Drive or WhatsApp. A backup includes changes that have not uploaded yet.</div>
+  <div class="col">
+    <button class="btn p" id="bkjson" type="button">Save full backup (for restore)</button>
+    <button class="btn" id="bkent" type="button">Save entries for Excel</button>
+    <button class="btn" id="bkbal" type="button">Save balances for Excel</button>
+  </div>
+  <div id="bksafe" hidden>
+    <h3>Safe copy on this phone</h3>
+    <div class="sub" id="bksafetxt"></div>
+    <div class="col"><button class="btn p" id="bksrestore" type="button">Restore safe copy</button><button class="btn" id="bksdismiss" type="button">Dismiss</button></div>
+  </div>
+  <h3>Restore from a backup file</h3>
+  <div class="sub">Adds anything that is missing. It never changes or deletes what you already have.</div>
+  <input type="file" id="bkfile" accept=".json,application/json" style="margin-top:8px">
+  <div class="sub" id="bkmsg" role="status" style="margin-top:8px"></div>
+  <div style="margin-top:12px"><button class="btn" id="bkclose" type="button">Close</button></div>
+</dialog>
+<dialog id="paydlg">
+  <h2>Pay now</h2>
+  <div class="sub" id="paywho" hidden style="margin-bottom:8px"></div>
+  <input id="payamt" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" aria-label="Amount">
+  <div class="chips" id="paychips"></div>
+  <div id="paynotebox" hidden><input id="paynote" placeholder="Note (optional)" aria-label="Note"></div>
+  <div id="payout"><div id="payqr"></div><div id="paytot" class="sub"></div></div>
+  <div class="err" id="payerr" role="alert"></div>
+  <details id="paysetup">
+    <summary>Payment setup (one time)</summary>
+    <label for="qmode">QR type</label>
+    <select id="qmode"><option value="emv">Merchant QR (Fonepay / NepalPay / any bank QR)</option><option value="upi">UPI (India)</option></select>
+    <div id="qemvbox">
+      <label for="qemv">Paste the text of your existing static merchant QR</label>
+      <textarea id="qemv" placeholder="000201010211..."></textarea>
+      <div class="sub">Scan your printed QR with any scanner app, copy the text it shows, and paste it here. The app adds the amount and signs it again.</div>
+    </div>
+    <div id="qupibox" hidden><label for="qpa">UPI ID</label><input id="qpa" placeholder="shop@bank"><label for="qpn">Shop name</label><input id="qpn" placeholder="My Grocery"></div>
+    <label for="qcur">Currency code</label><input id="qcur" value="NPR">
+    <div style="margin-top:10px"><button class="btn s p" id="qsave" type="button">Save setup</button> <span class="sub" id="qmsg"></span></div>
+  </details>
+  <div class="f"><button class="btn p" id="payrec" type="button" hidden>Record as payment received</button><button class="btn" id="payclose" type="button">Close</button></div>
+</dialog>
+<dialog id="dlg"><div id="dbody"></div><button class="btn" id="dclose" type="button">Close</button></dialog>
+<script>
+(function(){
+var SB_URL="https://hxvthnjqdlcqsuclspic.supabase.co",SB_KEY="sb_publishable_myZW1SjOnKSOwJEFJGLNxA_JhRsD8RC";
+var $=function(i){return document.getElementById(i)};
+var urls={},localUrls={},photoT={},Q=[],P=[],lastSync=null,syncing=false,again=false,netOK=true,synTimer=null,lastErr="",ready=false,safety=null,sb=null,user=null,D={parties:[],txns:[],products:[]},tab="dash",sel=null;
+try{sb=window.supabase.createClient(SB_URL,SB_KEY)}catch(e){}
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function money(n){return "Rs "+Number(n).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}
+function today(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function uid(){return DEV+"-"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function say(m){$("msg").textContent=m||""}
+function chk(r){if(r.error)throw r.error;return r}
+function nums(a,f){a.forEach(function(x){f.forEach(function(k){x[k]=Number(x[k])})});return a}
+
+// ---- Offline storage, upload queue and sync ----
+var DEV=(function(){var d="";try{d=localStorage.getItem("sl_dev")||""}catch(e){}if(!d){d=Math.random().toString(36).slice(2,5)||"abc";try{localStorage.setItem("sl_dev",d)}catch(e){}}return d})();
+function isMine(id){return String(id).indexOf(DEV+"-")===0}
+var idbP=null;
+function idb(){if(!idbP)idbP=new Promise(function(res,rej){try{var r=indexedDB.open("storeledger",1);r.onupgradeneeded=function(){r.result.createObjectStore("kv")};r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}}catch(e){rej(e)}});return idbP}
+function kvGet(k){return idb().then(function(db){return new Promise(function(res,rej){var q=db.transaction("kv").objectStore("kv").get(k);q.onsuccess=function(){res(q.result)};q.onerror=function(){rej(q.error)}})}).catch(function(){return undefined})}
+function kvSet(k,v){return idb().then(function(db){return new Promise(function(res,rej){var t=db.transaction("kv","readwrite");t.objectStore("kv").put(v,k);t.oncomplete=function(){res(true)};t.onerror=function(){rej(t.error)};t.onabort=function(){rej(t.error)}})}).catch(function(){return false})}
+function kvDel(k){return idb().then(function(db){return new Promise(function(res,rej){var t=db.transaction("kv","readwrite");t.objectStore("kv").delete(k);t.oncomplete=function(){res(true)};t.onerror=function(){rej(t.error)}})}).catch(function(){return false})}
+function key(s){return "u:"+user.id+":"+s}
+function persist(){if(!user||!ready)return Promise.resolve();return kvSet(key("state"),{parties:D.parties,txns:D.txns,Q:Q,P:P,last:lastSync,photoT:photoT})}
+function revoke(p){if(localUrls[p]){try{URL.revokeObjectURL(localUrls[p])}catch(e){}delete localUrls[p]}}
+function blobPut(path,b){
+  return b.arrayBuffer().then(function(buf){
+    if(!buf.byteLength)throw new Error("That file is empty or could not be read. Please choose it again.");
+    revoke(path);try{localUrls[path]=URL.createObjectURL(new Blob([buf],{type:b.type}))}catch(e){}
+    return kvSet(key("b:"+path),{buf:buf,type:b.type||""});
+  },function(){throw new Error("That file could not be read. Please choose it again.")});
+}
+function blobGet(path){return path&&user?kvGet(key("b:"+path)).then(function(v){if(!v)return v;if(v.buf)return new Blob([v.buf],{type:v.type||""});return v}):Promise.resolve(undefined)}
+function blobDel(path){if(!path||!user)return Promise.resolve();revoke(path);return kvDel(key("b:"+path))}
+function isNet(e){var m=String(e&&e.message||e||"");return navigator.onLine===false||/failed to fetch|networkerror|network request failed|load failed|fetch failed|timed? ?out|offline-auth/i.test(m)}
+function pById(id){return D.parties.filter(function(x){return x.id===id})[0]}
+function tById(id){return D.txns.filter(function(x){return x.id===id})[0]}
+
+// Local state = what the server had at the last sync + the changes still waiting in the queue.
+function applyOp(op){
+  if(op.t==="party"){
+    if(op.k==="ins"){if(!pById(op.row.id))D.parties.push(Object.assign({created_at:op.at||new Date().toISOString()},op.row))}
+    else if(op.k==="upd"){var p=pById(op.eid);if(p)Object.assign(p,op.row)}
+    else{D.parties=D.parties.filter(function(x){return x.id!==op.eid});D.txns=D.txns.filter(function(x){return x.party_id!==op.eid})}
+  }else{
+    if(op.k==="ins"){if(!tById(op.row.id))D.txns.push(Object.assign({created_at:op.at||new Date().toISOString()},op.row))}
+    else if(op.k==="upd"){var t=tById(op.eid);if(t)Object.assign(t,op.row)}
+    else D.txns=D.txns.filter(function(x){return x.id!==op.eid});
+  }
+}
+function applyQ(){Q.forEach(applyOp)}
+function enq(op){fileNote="";op.id=uid();op.at=new Date().toISOString();applyOp(op);Q.push(op);persist();render();kick()}
+function qFind(t,k,eid){return Q.filter(function(o){return o.t===t&&o.k===k&&o.eid===eid})[0]}
+function done(){persist();render();kick()}
+
+function insParty(row,blob){enq({t:"party",k:"ins",eid:row.id,pid:row.id,row:row,blob:blob||null})}
+function updParty(id,ch,blob){
+  var ins=qFind("party","ins",id);
+  if(ins){Object.assign(ins.row,ch);if(blob)ins.blob=blob;applyOp({t:"party",k:"upd",eid:id,row:ch});done();return}
+  enq({t:"party",k:"upd",eid:id,pid:id,row:ch,blob:blob||null});
+}
+function insTxn(row,blob){enq({t:"txn",k:"ins",eid:row.id,pid:row.party_id,row:row,blob:blob||null})}
+function updTxn(id,ch,blob){
+  var ins=qFind("txn","ins",id);
+  if(ins){Object.assign(ins.row,ch);if(blob)ins.blob=blob;applyOp({t:"txn",k:"upd",eid:id,row:ch});done();return}
+  var t=tById(id);enq({t:"txn",k:"upd",eid:id,pid:t?t.party_id:null,row:ch,blob:blob||null});
+}
+function delTxn(t){
+  var ins=qFind("txn","ins",t.id);
+  Q=Q.filter(function(o){if(o.t==="txn"&&o.eid===t.id){if(o.blob)blobDel(o.blob);return false}return true});
+  if(ins){applyOp({t:"txn",k:"del",eid:t.id});done();return}
+  enq({t:"txn",k:"del",eid:t.id,pid:t.party_id,paths:t.bill_path?[t.bill_path]:[]});
+}
+function delParty(p){
+  var never=!!qFind("party","ins",p.id);
+  var paths=D.txns.filter(function(x){return x.party_id===p.id&&x.bill_path}).map(function(x){return x.bill_path});
+  if(p.photo_path)paths.push(p.photo_path);
+  Q=Q.filter(function(o){if(o.pid===p.id||o.eid===p.id){if(o.blob)blobDel(o.blob);return false}return true});
+  P=P.filter(function(x){return x.op.pid!==p.id});
+  if(never){paths.forEach(blobDel);applyOp({t:"party",k:"del",eid:p.id});done();return}
+  paths.forEach(blobDel);
+  enq({t:"party",k:"del",eid:p.id,pid:p.id,paths:paths});
+}
+
+// ---- talking to Supabase ----
+function upBlob(path,keep){
+  if(!path)return Promise.resolve(true);
+  return blobGet(path).then(function(b){
+    if(!b||!b.size)return false;
+    return sb.storage.from("bills").upload(path,b,{contentType:b.type}).then(function(r){
+      if(r&&r.error&&/exist|duplicate/i.test(r.error.message||""))return sb.storage.from("bills").upload(path,b,{contentType:b.type,upsert:true});
+      return r;
+    }).then(function(r){
+      if(r&&r.error&&/no content/i.test(r.error.message||""))return false;
+      chk(r);return(keep?Promise.resolve():blobDel(path)).then(function(){return true});
+    });
+  });
+}
+var fileNote="";
+function dropFile(op){
+  var r=op.row||{},path=op.blob;op.blob=null;
+  if(op.t==="txn"){
+    delete r.bill_path;delete r.bill_name;delete r.bill_type;
+    var t=tById(op.eid);if(t&&op.k==="ins"){t.bill_path=null;t.bill_name=null;t.bill_type=null}
+    fileNote="A bill file could not be uploaded because it was empty. The entry was saved without it. Open the entry, tap Edit and add the bill again.";
+  }else{
+    delete r.photo_path;var p=pById(op.eid);if(p&&op.k==="ins")p.photo_path=null;
+    fileNote="A photo could not be uploaded because it was empty. The account was saved without it. Edit the account and add the photo again.";
+  }
+  if(path)blobDel(path);
+}
+function rmPaths(paths){
+  if(!paths||!paths.length)return Promise.resolve();
+  return sb.storage.from("bills").remove(paths).then(function(r){if(r&&r.error&&isNet(r.error))throw r.error},function(e){if(isNet(e))throw e});
+}
+function findDupTxn(r){
+  return sb.from("txns").select("*").eq("party_id",r.party_id).eq("type",r.type).eq("date",r.date).eq("amount",r.amount).neq("id",r.id).then(chk).then(function(x){
+    return (x.data||[]).filter(function(e){return !isMine(e.id)&&!(r.ref&&e.ref&&String(r.ref)!==String(e.ref))})[0]||null});
+}
+function findDupParty(r){
+  return sb.from("parties").select("*").eq("kind",r.kind).neq("id",r.id).ilike("name",String(r.name).replace(/[\\%_]/g,"\\$&")).then(chk).then(function(x){
+    return (x.data||[]).filter(function(e){return !isMine(e.id)})[0]||null});
+}
+function doOp(op,blocked){
+  var ok=function(){return true};
+  if(op.t==="party"){
+    if(op.k==="ins")return findDupParty(op.row).then(function(ex){
+      if(ex&&!op.force){P.push({id:uid(),kind:"party",op:op,ex:ex});blocked[op.pid]=1;return true}
+      return upBlob(op.blob,true).then(function(okf){if(!okf)dropFile(op);return sb.from("parties").upsert(op.row,{onConflict:"id"})}).then(chk).then(ok)});
+    if(op.k==="upd")return upBlob(op.blob,true).then(function(okf){if(!okf)dropFile(op);return sb.from("parties").update(op.row).eq("id",op.eid)}).then(chk).then(ok);
+    return rmPaths(op.paths).then(function(){return sb.from("parties").delete().eq("id",op.eid)}).then(chk).then(ok);
+  }
+  if(op.k==="ins")return findDupTxn(op.row).then(function(ex){
+    if(ex&&!op.force){P.push({id:uid(),kind:"txn",op:op,ex:ex});return true}
+    return upBlob(op.blob,false).then(function(okf){if(!okf)dropFile(op);return sb.from("txns").upsert(op.row,{onConflict:"id"})}).then(chk).then(ok)});
+  if(op.k==="upd")return upBlob(op.blob,false).then(function(okf){if(!okf)dropFile(op);return sb.from("txns").update(op.row).eq("id",op.eid)}).then(chk).then(ok);
+  return rmPaths(op.paths).then(function(){return sb.from("txns").delete().eq("id",op.eid)}).then(chk).then(ok);
+}
+function pushQueue(){
+  var blocked={};
+  return Q.slice().reduce(function(p,op){return p.then(function(){
+    if(Q.indexOf(op)<0)return;
+    if(op.pid&&blocked[op.pid])return;
+    return doOp(op,blocked).then(function(fin){if(fin){Q=Q.filter(function(o){return o!==op})}persist()},function(e){
+      if(isNet(e))throw e;
+      op.err=(e&&e.message)||String(e);if(op.pid)blocked[op.pid]=1;persist()});
+  })},Promise.resolve());
+}
+function fetchAll(t){
+  var out=[];
+  function pg(i){return sb.from(t).select("*").order("id").range(i,i+999).then(chk).then(function(r){var d=r.data||[];out=out.concat(d);return d.length===1000?pg(i+1000):out})}
+  return pg(0);
+}
+function signUrls(){
+  var pp=D.parties.filter(function(p){return p.photo_path}).map(function(p){return p.photo_path});
+  if(!pp.length)return Promise.resolve();
+  return sb.storage.from("bills").createSignedUrls(pp,3600).then(function(x){(x.data||[]).forEach(function(o){if(o.signedUrl)urls[o.path]=o.signedUrl})},function(){});
+}
+function pullAll(){
+  return Promise.all([fetchAll("parties"),fetchAll("txns")]).then(function(r){
+    if(!user)return;
+    var oldN=D.parties.length+D.txns.length,newN=r[0].length+r[1].length;
+    if(oldN>=5&&newN<oldN*0.8)keepSafety(D.parties.slice(),D.txns.slice());
+    D.parties=r[0];D.txns=nums(r[1],["amount"]);applyQ();return signUrls();
+  });
+}
+function inQ(path){return Q.some(function(o){return o.blob===path})}
+function cachePhotos(){
+  var jobs=D.parties.filter(function(p){var pa=p.photo_path;return pa&&urls[pa]&&!inQ(pa)&&(!localUrls[pa]||Date.now()-(photoT[pa]||0)>864e5)});
+  return jobs.reduce(function(pr,p){return pr.then(function(){
+    return fetch(urls[p.photo_path]).then(function(r){return r.ok?r.blob():null}).then(function(b){if(b){photoT[p.photo_path]=Date.now();return blobPut(p.photo_path,b)}}).catch(function(){});
+  })},Promise.resolve());
+}
+function sync(){
+  if(!sb||!user||!ready)return Promise.resolve();
+  if(syncing){again=true;return Promise.resolve()}
+  syncing=true;lastErr="";renderSync();
+  return sb.auth.getSession().then(function(r){
+    if(!r||!r.data||!r.data.session)throw new Error("offline-auth");
+    return pushQueue();
+  }).then(pullAll).then(function(){netOK=true;lastSync=Date.now();return cachePhotos()}).catch(function(e){
+    if(isNet(e))netOK=false;else{netOK=true;lastErr=(e&&e.message)||String(e)}
+  }).then(function(){syncing=false;persist();render();if(again){again=false;kick()}});
+}
+function kick(){clearTimeout(synTimer);synTimer=setTimeout(sync,200)}
+
+// ---- Status bar and Pending entries box ----
+function txLabel(t,sup){return t.type==="bill"?(sup?"Purchase bill":"Sale on credit"):(sup?"Payment made":"Payment received")}
+function txLine(t,sup){return [txLabel(t,sup),money(t.amount),fmt(t.date),t.ref&&("Bill "+t.ref),t.note].filter(Boolean).join(" \u00b7 ")}
+function renderSync(){
+  var n=Q.length,bad=Q.filter(function(o){return o.err}),on=netOK&&navigator.onLine!==false;
+  var t=[on?(syncing?"Syncing...":"Online"):"Offline"];
+  t.push(n?n+(n===1?" change":" changes")+" waiting to upload":"All changes saved");
+  if(P.length)t.push(P.length+(P.length===1?" entry needs":" entries need")+" your decision");
+  $("stxt").textContent=t.join(" \u00b7 ");
+  $("sdot").className="dot "+((bad.length||P.length||lastErr)?"bad":(n||!on)?"warn":"ok");
+  var er="";
+  if(bad.length){var m=bad[0].err;er="Could not upload "+bad.length+(bad.length===1?" change: ":" changes: ")+(/nickname/i.test(m)?"the database has no nickname column yet. Add it in Supabase (see the SQL step).":m)}
+  else if(lastErr)er="Sync problem: "+lastErr;
+  else if(fileNote)er=fileNote;
+  $("serr").textContent=er;$("ssync").disabled=syncing;
+  var h="",lb=lastBk();
+  if(safety&&safety.warn)h="Your online data is much smaller than before. A safe copy is kept on this phone. Tap Backup to restore it.";
+  else if(D.parties.length){if(!lb)h="You have not saved a backup yet. Tap Backup to save one.";else if(Date.now()-lb>7*864e5)h="Last backup was "+agoTs(lb)+". Tap Backup to save a new one."}
+  $("bkhint").textContent=h;
+  renderPend();
+}
+function renderPend(){
+  var B=$("pendbox");B.textContent="";if(!P.length)return;
+  var b=el("section","panel");
+  b.appendChild(el("h2",null,"Pending entries ("+P.length+")"));
+  b.appendChild(el("div","sub","These match something already saved from another phone. Merge them into one entry, or keep both."));
+  P.forEach(function(it){
+    var card=el("div","it");card.style.display="block";card.style.borderTop="1px solid var(--line)";card.style.paddingTop="10px";
+    var who=el("div","who"),tx=el("div"),pa,ttl,l1,l2;
+    if(it.kind==="txn"){
+      pa=pOf(it.op.row.party_id)||{name:"Account"};var sup=pa.kind==="supplier";
+      ttl=pa.name;l1="Yours (this phone): "+txLine(it.op.row,sup);l2="Already saved: "+txLine(it.ex,sup);
+    }else{
+      pa=it.ex;ttl=(it.op.row.kind==="supplier"?"Supplier: ":"Customer: ")+it.op.row.name;
+      l1="Yours (this phone): "+it.op.row.name+(it.op.row.phone?" \u00b7 "+it.op.row.phone:"");
+      l2="Already saved: "+it.ex.name+(it.ex.phone?" \u00b7 "+it.ex.phone:"");
+    }
+    who.appendChild(av(pa));tx.appendChild(el("div","t",ttl));tx.appendChild(el("div","m",l1));tx.appendChild(el("div","m",l2));who.appendChild(tx);card.appendChild(who);
+    var f=el("div","f");f.style.marginTop="8px";
+    var m=el("button","btn s p","Merge as one");m.type="button";m.onclick=function(){resolvePend(it,"merge")};
+    var k=el("button","btn s","Keep both");k.type="button";k.onclick=function(){resolvePend(it,"keep")};
+    f.appendChild(m);f.appendChild(k);card.appendChild(f);b.appendChild(card);
+  });
+  B.appendChild(b);
+}
+function mergeParty(mine,ex){
+  Q=Q.filter(function(o){return !(o.t==="party"&&o.eid===mine)});
+  Q.forEach(function(o){if(o.pid===mine){o.pid=ex;if(o.row&&o.row.party_id===mine)o.row.party_id=ex}});
+  P.forEach(function(x){if(x.op.pid===mine){x.op.pid=ex;if(x.op.row.party_id===mine)x.op.row.party_id=ex}});
+  D.txns.forEach(function(t){if(t.party_id===mine)t.party_id=ex});
+  D.parties=D.parties.filter(function(x){return x.id!==mine});
+}
+function resolvePend(it,how){
+  P=P.filter(function(x){return x!==it});
+  var op=it.op,r=op.row;
+  if(how==="keep"){op.force=true;Q.push(op);applyOp(op)}
+  else if(it.kind==="txn"){
+    if(r.bill_path&&op.blob&&!it.ex.bill_path){
+      var u={id:uid(),at:new Date().toISOString(),t:"txn",k:"upd",eid:it.ex.id,pid:it.ex.party_id,row:{bill_path:r.bill_path,bill_name:r.bill_name,bill_type:r.bill_type},blob:op.blob};
+      Q.push(u);applyOp(u);
+    }else if(op.blob)blobDel(op.blob);
+  }else{
+    var mine=r.id;mergeParty(mine,it.ex.id);
+    if(r.photo_path&&op.blob&&!it.ex.photo_path){
+      var u2={id:uid(),at:new Date().toISOString(),t:"party",k:"upd",eid:it.ex.id,pid:it.ex.id,row:{photo_path:r.photo_path},blob:op.blob};
+      Q.push(u2);applyOp(u2);
+    }else if(op.blob)blobDel(op.blob);
+  }
+  done();
+}
+function openState(){
+  return kvGet(key("state")).then(function(st){
+    D={parties:[],txns:[],products:[]};Q=[];P=[];lastSync=null;photoT={};localUrls={};
+    if(st){D.parties=st.parties||[];D.txns=st.txns||[];Q=st.Q||[];P=st.P||[];lastSync=st.last||null;photoT=st.photoT||{}}
+    return Promise.all(D.parties.filter(function(p){return p.photo_path}).map(function(p){
+      return blobGet(p.photo_path).then(function(b){if(b){try{localUrls[p.photo_path]=URL.createObjectURL(b)}catch(e){}}})}));
+  });
+}
+
+// ---- Backup & restore ----
+function loadSafety(){return kvGet(key("safety")).then(function(v){safety=v||null})}
+function keepSafety(p,t){
+  var n=p.length+t.length;
+  if(safety&&safety.parties.length+safety.txns.length>=n){safety.warn=true}
+  else safety={at:Date.now(),parties:p,txns:t,warn:true};
+  kvSet(key("safety"),safety);
+}
+function agoTs(ts){var d=Math.floor((Date.now()-ts)/864e5);return d<=0?"today":d===1?"yesterday":d+" days ago"}
+function lastBk(){var v=0;try{v=Number(localStorage.getItem("sl_lastbk")||0)}catch(e){}return v}
+function allParties(){return D.parties.concat(P.filter(function(x){return x.kind==="party"}).map(function(x){return x.op.row}))}
+function allTxns(){return D.txns.concat(P.filter(function(x){return x.kind==="txn"}).map(function(x){return x.op.row}))}
+function cell(v){if(v==null)return"";if(typeof v==="number")return String(v);v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
+function csv(rows){return "\uFEFF"+rows.map(function(r){return r.map(cell).join(",")}).join("\r\n")+"\r\n"}
+function entriesCsv(){
+  var pm={};allParties().forEach(function(p){pm[p.id]=p});
+  var rows=[["Date (AD)","Date (BS)","Account type","Name","Nickname","Phone","Entry","Amount","Bill no","Note","Bill file attached"]];
+  allTxns().slice().sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:0}).forEach(function(t){
+    var p=pm[t.party_id]||{},sup=p.kind==="supplier";
+    rows.push([t.date,bsIso(t.date),sup?"Supplier":"Customer",p.name||"",p.nickname||"",p.phone||"",txLabel(t,sup),Number(t.amount),t.ref||"",t.note||"",t.bill_path?"Yes":"No"]);
+  });
+  return csv(rows);
+}
+function balancesCsv(){
+  var rows=[["Account type","Name","Nickname","Phone","Address","Balance","Who owes"]];
+  D.parties.slice().sort(function(a,b){return a.kind<b.kind?-1:a.kind>b.kind?1:String(a.name).localeCompare(String(b.name))}).forEach(function(p){
+    var b=bal(p.id),sup=p.kind==="supplier",who=b>0?(sup?"You owe supplier":"Customer owes you"):b<0?(sup?"Supplier owes you (advance)":"You owe customer (advance)"):"";
+    rows.push([sup?"Supplier":"Customer",p.name,p.nickname||"",p.phone||"",p.address||"",Math.abs(b).toFixed(2),who]);
+  });
+  return csv(rows);
+}
+function saveFile(name,text,mime,mark){
+  var file=new File([text],name,{type:mime});
+  function finish(){if(mark){try{localStorage.setItem("sl_lastbk",String(Date.now()))}catch(e){}}bkRender();renderSync()}
+  function dl(){var a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){a.remove()},1000);finish()}
+  if(navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],title:name}).then(finish,function(e){if(!e||e.name!=="AbortError")dl()});return}
+  dl();
+}
+function stamp(){return today()}
+function bkRender(){
+  var lb=lastBk(),c=D.parties.filter(function(p){return p.kind==="customer"}).length;
+  $("bkinfo").textContent=c+" customers \u00b7 "+(D.parties.length-c)+" suppliers \u00b7 "+D.txns.length+" entries. Last full backup: "+(lb?agoTs(lb):"never")+".";
+  $("bksafe").hidden=!safety;
+  if(safety)$("bksafetxt").textContent="Saved "+agoTs(safety.at)+": "+safety.parties.length+" accounts and "+safety.txns.length+" entries. Kept because your online data became much smaller.";
+}
+function planRestore(d){
+  var inP={};D.parties.forEach(function(p){inP[p.id]=1});
+  var np=(d.parties||[]).filter(function(p){return p&&p.id&&p.kind&&p.name&&!inP[p.id]});
+  np.forEach(function(p){inP[p.id]=1});
+  var nt=(d.txns||[]).filter(function(t){return t&&t.id&&t.party_id&&inP[t.party_id]&&!tById(t.id)});
+  return{np:np,nt:nt};
+}
+function doRestore(plan){
+  var at=new Date().toISOString();
+  function add(t,r){r=Object.assign({},r,{user_id:user.id});var op={id:uid(),at:at,t:t,k:"ins",eid:r.id,pid:t==="party"?r.id:r.party_id,row:r,blob:null,force:true};applyOp(op);Q.push(op)}
+  plan.np.forEach(function(p){add("party",p)});
+  plan.nt.forEach(function(t){add("txn",t)});
+  done();
+}
+function tryRestore(d,label){
+  var m=$("bkmsg");
+  if(!d||!Array.isArray(d.parties)||!Array.isArray(d.txns)){m.textContent="That is not a valid backup.";return false}
+  var plan=planRestore(d);
+  if(!plan.np.length&&!plan.nt.length){m.textContent="Nothing to restore. Everything in "+label+" is already here.";return false}
+  if(!confirm("Add "+plan.np.length+" missing accounts and "+plan.nt.length+" missing entries? Nothing you already have will be changed or deleted."))return false;
+  doRestore(plan);
+  m.textContent="Restored "+plan.np.length+" accounts and "+plan.nt.length+" entries. They upload when you are online.";
+  return true;
+}
+$("bkopen").onclick=function(){bkRender();$("bkmsg").textContent="";$("bkdlg").showModal()};
+$("bkclose").onclick=function(){$("bkdlg").close()};
+$("bkjson").onclick=function(){
+  var d={app:"store-ledger",version:1,exported:new Date().toISOString(),account:user.email,parties:allParties(),txns:allTxns()};
+  saveFile("store-ledger-backup-"+stamp()+".json",JSON.stringify(d,null,1),"application/json",true);
+};
+$("bkent").onclick=function(){saveFile("store-ledger-entries-"+stamp()+".csv",entriesCsv(),"text/csv",false)};
+$("bkbal").onclick=function(){saveFile("store-ledger-balances-"+stamp()+".csv",balancesCsv(),"text/csv",false)};
+$("bkfile").onchange=function(){
+  var f=this.files&&this.files[0],inp=this;if(!f)return;
+  var r=new FileReader();
+  r.onload=function(){var d=null;try{d=JSON.parse(r.result)}catch(e){}
+    if(!d||d.app!=="store-ledger"){$("bkmsg").textContent="That is not a Store ledger backup file."}else tryRestore(d,"this file");
+    inp.value="";bkRender()};
+  r.onerror=function(){$("bkmsg").textContent="Could not read that file."};
+  r.readAsText(f);
+};
+$("bksrestore").onclick=function(){
+  if(!safety)return;
+  if(tryRestore({parties:safety.parties,txns:safety.txns},"the safe copy")){safety.warn=false;kvSet(key("safety"),safety);bkRender();renderSync()}
+};
+$("bksdismiss").onclick=function(){if(safety){safety.warn=false;kvSet(key("safety"),safety)}bkRender();renderSync()};
+var BS_FIRST=2000,BS_AD0=Date.UTC(1943,3,14);
+var BS_T="243432221213,334333212122,334432212122,343432221123,243432221213,334333212122,334432212122,343432221123,333433122113,334333212122,334432212122,343432221123,333433122122,334333212122,334432212122,343432221123,333433122122,334333212122,343432212122,343432221213,333433212122,334333212122,343432221122,343432221213,333433212122,334333212122,343432221123,243432221213,334333212122,334342212122,343432221123,243432221213,334333212122,334432212122,343432221123,243433122113,334333212122,334432212122,343432221123,333433122122,334333212122,334432212122,343432221123,333433122122,334333212122,343432212122,343432221123,333433212122,334333212122,343432221122,343432221213,333433212122,334333212122,343432221122,343432221213,334333212122,334342212122,343432221123,243432221213,334333212122,334432212122,343432221123,243433121213,334333212122,334432212122,343432221123,333433122113,334333212122,334432212122,343432221123,333433122122,334333212122,343432212122,343432221123,333433212122,334333212122,343432221122,343432221213,333433212122,334333212122,343432221122,343432221213,334333212122,334333212122,334332221222,343423221222,243432221222,334333221222,234423221222,243432221222,243432221222,334333221222,234432221222,243432221222,334332221222,334333212222,234432212122";
+var BS_LEN=BS_T.split(",").map(function(r){return r.split("").map(function(c){return 28+Number(c)})});
+var BS_CUM=[];(function(){var t=0;BS_LEN.forEach(function(r){BS_CUM.push(t);t+=r.reduce(function(a,b){return a+b},0)})})();
+var BS_EN=["Baisakh","Jestha","Ashadh","Shrawan","Bhadra","Ashwin","Kartik","Mangsir","Poush","Magh","Falgun","Chaitra"];
+var BS_NE=["\u092c\u0948\u0936\u093e\u0916","\u091c\u0947\u0920","\u0905\u0938\u093e\u0930","\u0936\u094d\u0930\u093e\u0935\u0923","\u092d\u0926\u094c","\u0905\u0938\u094b\u091c","\u0915\u093e\u0930\u094d\u0924\u093f\u0915","\u092e\u0902\u0938\u093f\u0930","\u092a\u094c\u0937","\u092e\u093e\u0918","\u092b\u093e\u0917\u0941\u0928","\u091a\u0948\u0924\u094d\u0930"];
+var AD_EN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function bsPad(n){return String(n).padStart(2,"0")}
+function neNum(n){return String(n).replace(/\d/g,function(c){return "\u0966\u0967\u0968\u0969\u096a\u096b\u096c\u096d\u096e\u096f".charAt(Number(c))})}
+function adToBs(iso){
+  var p=String(iso).split("-"),days=Math.round((Date.UTC(+p[0],+p[1]-1,+p[2])-BS_AD0)/864e5);
+  if(!(days>=0))return null;
+  var yi=0;while(yi+1<BS_CUM.length&&BS_CUM[yi+1]<=days)yi++;
+  var rem=days-BS_CUM[yi],row=BS_LEN[yi],m=0;
+  while(m<12&&rem>=row[m]){rem-=row[m];m++}
+  if(m>=12)return null;
+  return{y:BS_FIRST+yi,m:m+1,d:rem+1};
+}
+function bsToAd(y,m,d){
+  var yi=y-BS_FIRST;if(!(yi>=0&&yi<BS_LEN.length))return null;
+  var row=BS_LEN[yi];if(!(m>=1&&m<=12&&d>=1&&d<=row[m-1]))return null;
+  var off=BS_CUM[yi];for(var i=0;i<m-1;i++)off+=row[i];off+=d-1;
+  var dt=new Date(BS_AD0+off*864e5);
+  return dt.getUTCFullYear()+"-"+bsPad(dt.getUTCMonth()+1)+"-"+bsPad(dt.getUTCDate());
+}
+
+var dstyle="bs-en";try{dstyle=localStorage.getItem("sl_datefmt")||"bs-en"}catch(e){}
+if(["bs-en","bs-ne","ad"].indexOf(dstyle)<0)dstyle="bs-en";
+function bsIso(d){var b=adToBs(d);return b?b.y+"-"+bsPad(b.m)+"-"+bsPad(b.d):""}
+// Date picker: three drop-downs (day, month, year) in the chosen calendar. .value is always the normal AD date (YYYY-MM-DD).
+function mkDate(el){
+  var sd=document.createElement("select"),sm=document.createElement("select"),sy=document.createElement("select");
+  sd.setAttribute("aria-label","Day");sm.setAttribute("aria-label","Month");sy.setAttribute("aria-label","Year");
+  el.className="bsd";el.appendChild(sd);el.appendChild(sm);el.appendChild(sy);
+  var useBs=true;
+  function lab(n){return useBs&&dstyle==="bs-ne"?neNum(n):String(n)}
+  function fill(sel,items,val){sel.textContent="";items.forEach(function(it){var o=document.createElement("option");o.value=String(it[0]);o.textContent=it[1];sel.appendChild(o)});sel.value=String(val)}
+  function dim(y,m){return useBs?(BS_LEN[y-BS_FIRST]?BS_LEN[y-BS_FIRST][m-1]:32):new Date(y,m,0).getDate()}
+  function fillDays(y,m,d){var n=dim(y,m),a=[];for(var i=1;i<=n;i++)a.push([i,lab(i)]);fill(sd,a,Math.min(d,n))}
+  function build(iso){
+    var b=dstyle!=="ad"?adToBs(iso):null;useBs=!!b;
+    var p=b||{y:+iso.slice(0,4),m:+iso.slice(5,7),d:+iso.slice(8,10)};
+    var now=useBs?adToBs(today()):null,ty=now?now.y:new Date().getFullYear();
+    var lo=Math.min(p.y,ty-12),hi=Math.max(p.y,ty+2);
+    if(useBs){lo=Math.max(lo,BS_FIRST);hi=Math.min(hi,BS_FIRST+BS_LEN.length-1)}
+    var ys=[];for(var y=hi;y>=lo;y--)ys.push([y,lab(y)]);
+    var names=useBs?(dstyle==="bs-ne"?BS_NE:BS_EN):AD_EN;
+    fill(sy,ys,p.y);fill(sm,names.map(function(n,i){return[i+1,n]}),p.m);fillDays(p.y,p.m,p.d);
+  }
+  function iso(){
+    var y=+sy.value,m=+sm.value,d=+sd.value;
+    if(useBs)return bsToAd(y,m,d)||today();
+    return y+"-"+bsPad(m)+"-"+bsPad(d);
+  }
+  sy.onchange=sm.onchange=function(){fillDays(+sy.value,+sm.value,+sd.value)};
+  Object.defineProperty(el,"value",{get:iso,set:function(v){build(v&&/^\d{4}-\d{2}-\d{2}/.test(v)?v.slice(0,10):today())},configurable:true});
+  el.rebuild=function(){build(iso())};
+  build(today());
+}
+mkDate($("tdate"));mkDate($("edate"));
+$("datefmt").value=dstyle;
+$("datefmt").onchange=function(){
+  dstyle=this.value;try{localStorage.setItem("sl_datefmt",dstyle)}catch(e){}
+  $("tdate").rebuild();$("edate").rebuild();render();
+};
+window.addEventListener("online",function(){netOK=true;kick()});
+window.addEventListener("offline",function(){netOK=false;if(user)renderSync()});
+document.addEventListener("visibilitychange",function(){if(!document.hidden&&user)kick()});
+setInterval(function(){if(user&&!syncing&&(Q.length||!netOK))kick()},45000);
+$("ssync").onclick=function(){sync()};
+function bal(pid){return D.txns.reduce(function(a,t){return t.party_id===pid?a+(t.type==="bill"?t.amount:-t.amount):a},0)}
+function ofKind(k){return D.parties.filter(function(p){return p.kind===k})}
+function due(k){return ofKind(k).reduce(function(a,p){var b=bal(p.id);return a+(b>0?b:0)},0)}
+function days(d){return d?Math.round((new Date(d+"T00:00")-new Date(today()+"T00:00"))/864e5):null}
+function expTxt(d,date){
+  if(d===null)return["No expiry date","ok"];
+  if(d<0)return["Expired "+(-d)+(d===-1?" day":" days")+" ago","bad"];
+  if(d===0)return["Expires today","bad"];
+  if(d<=30)return["Expires in "+d+(d===1?" day":" days"),"warn"];
+  return["Expires "+date,"ok"];
+}
+function supName(id){var p=D.parties.filter(function(x){return x.id===id})[0];return p?p.name:""}
+function isMob(){return window.matchMedia("(max-width:859px)").matches}
+function toTop(){if(isMob())window.scrollTo(0,0)}
+var lastDay=today();
+function resetDate(){$("tdate").value=today();lastDay=today()}
+document.addEventListener("visibilitychange",function(){if(!document.hidden&&today()!==lastDay)resetDate()});
+function go(t,id){tab=t;sel=id||null;$("psearch").value="";$("tsearch").value="";resetDate();render();toTop()}
+
+function av(p,big){var d=el("div","av"+(big?" lg":""));var pu=localUrls[p.photo_path]||urls[p.photo_path];if(p.photo_path&&pu){var i=document.createElement("img");i.src=pu;i.alt="";d.appendChild(i)}else d.textContent=(p.name||"?").trim().charAt(0).toUpperCase();return d}
+function itemRow(i){
+  var r=el("div","it click"),l=el("div",i.p?"who":""),tx=el("div");
+  tx.appendChild(el("div","t",i.a));if(i.m)tx.appendChild(el("div","m",i.m));
+  if(i.p)l.appendChild(av(i.p));l.appendChild(tx);r.appendChild(l);
+  r.appendChild(el("div","r "+(i.c||""),i.b));r.onclick=i.f;return r;
+}
+function box(title,items,empty){
+  var b=el("section","panel");b.appendChild(el("h2",null,title));
+  if(!items.length)b.appendChild(el("div","empty",empty));
+  items.forEach(function(i){b.appendChild(itemRow(i))});
+  return b;
+}
+function lastDate(pid,type){var d=null;D.txns.forEach(function(t){if(t.party_id===pid&&t.type===type&&(!d||t.date>d))d=t.date});return d}
+function firstDate(pid){var d=null;D.txns.forEach(function(t){if(t.party_id===pid&&(!d||t.date<d))d=t.date});return d}
+function since(d){return Math.round((new Date(today()+"T00:00")-new Date(d+"T00:00"))/864e5)}
+function adFmt(d){return new Date(d+"T00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"})}
+function fmt(d){
+  if(dstyle==="ad")return adFmt(d);
+  var b=adToBs(d);if(!b)return adFmt(d);
+  return dstyle==="bs-ne"?neNum(b.d)+" "+BS_NE[b.m-1]+" "+neNum(b.y):b.d+" "+BS_EN[b.m-1]+" "+b.y;
+}
+function ago(n){return n+(n===1?" day":" days")+" ago"}
+function agingBox(title,note,rows){
+  var b=el("section","panel");b.appendChild(el("h2",null,title));b.appendChild(el("div","sub",note));
+  var any=false;
+  [[90,1e9,"90 days or more"],[60,90,"60 to 89 days"],[30,60,"30 to 59 days"]].forEach(function(g){
+    var items=rows.filter(function(r){return r.d>=g[0]&&r.d<g[1]}).sort(function(a,b){return b.d-a.d});
+    if(!items.length)return;any=true;
+    var h=el("div","t",g[2]+" ("+items.length+")");h.style.marginTop="14px";b.appendChild(h);
+    items.forEach(function(r){var it=el("div","it click"),l=el("div","who"),tx=el("div");
+      l.appendChild(av(r.p));tx.appendChild(el("div","t",r.p.name));tx.appendChild(el("div","m",r.m));l.appendChild(tx);it.appendChild(l);
+      it.appendChild(el("div","r "+(r.c||""),r.b));it.onclick=function(){go(r.p.kind,r.p.id)};b.appendChild(it)});
+  });
+  if(!any)b.appendChild(el("div","empty","None. Everyone is up to date."));
+  return b;
+}
+function renderAging(){
+  var cust=[],sup=[];
+  ofKind("customer").forEach(function(p){var b=bal(p.id);if(b<=0)return;
+    var lp=lastDate(p.id,"pay"),ref=lp||firstDate(p.id);if(!ref)return;var n=since(ref);
+    cust.push({p:p,d:n,b:money(b),c:"bad",m:lp?"Last payment "+fmt(lp)+" ("+ago(n)+")":"No payment yet, first credit "+ago(n)})});
+  ofKind("supplier").forEach(function(p){var b=bal(p.id),lb=lastDate(p.id,"bill"),ref=lb||(p.created_at||"").slice(0,10);if(!ref)return;var n=since(ref);
+    sup.push({p:p,d:n,b:b>0?"You owe "+money(b):money(0),c:b>0?"bad":"ok",m:lb?"Last purchase "+fmt(lb)+" ("+ago(n)+")":"No purchase recorded, account added "+ago(n)})});
+  var A=$("aging");A.textContent="";
+  A.appendChild(agingBox("Customers who have not paid","Customers with a balance and no payment for 30 days or more.",cust));
+  A.appendChild(agingBox("Suppliers you have not bought from","Suppliers with no purchase bill for 30 days or more.",sup));
+}
+function renderDash(){
+  function top(k){return ofKind(k).map(function(p){return{p:p,b:bal(p.id)}}).filter(function(x){return x.b>0}).sort(function(a,b){return b.b-a.b}).slice(0,8).map(function(x){return{a:x.p.name,p:x.p,m:x.p.phone,b:money(x.b),f:function(){go(k,x.p.id)}}})}
+  var c=$("cards");c.textContent="";
+  [["You owe suppliers",money(due("supplier")),"supplier"],["Customers owe you",money(due("customer")),"customer"]].forEach(function(d){
+    var b=el("button","card");b.type="button";b.appendChild(el("span","sub",d[0]));b.appendChild(el("span","big",d[1]));b.onclick=function(){go(d[2])};c.appendChild(b)});
+  var L=$("lists");L.textContent="";
+  L.appendChild(box("Biggest dues to suppliers",top("supplier"),"No supplier dues."));
+  L.appendChild(box("Biggest dues from customers",top("customer"),"No customer dues."));
+  renderRecent();
+  renderAging();
+}
+function pOf(id){return D.parties.filter(function(x){return x.id===id})[0]}
+function ymdLocal(iso){var d=new Date(iso);if(isNaN(d))return String(iso||"").slice(0,10);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function dayLabel(d){var n=since(d);return n===0?"Today":n===1?"Yesterday":fmt(d)}
+function activities(){
+  var a=[];
+  D.txns.forEach(function(t){var p=pOf(t.party_id);if(p)a.push({date:t.date,ts:t.created_at||t.date,p:p,t:t})});
+  D.parties.forEach(function(p){if(p.created_at)a.push({date:ymdLocal(p.created_at),ts:p.created_at,p:p,t:null})});
+  return a.sort(function(x,y){return x.date<y.date?1:x.date>y.date?-1:(x.ts<y.ts?1:x.ts>y.ts?-1:0)});
+}
+function actItem(a,withDay){
+  var p=a.p,t=a.t,sup=p.kind==="supplier",lbl,det="",amt="",cls="";
+  if(t){
+    lbl=t.type==="bill"?(sup?"Purchase bill":"Sale on credit"):(sup?"Payment made":"Payment received");
+    det=[t.ref&&("Bill "+t.ref),t.note].filter(Boolean).join(" \u00b7 ");
+    amt=(t.type==="bill"?"+":"-")+money(t.amount);cls=t.type==="bill"?"bad":"";
+  }else lbl=sup?"Supplier added":"Customer added";
+  var m=[lbl,withDay?dayLabel(a.date):"",det].filter(Boolean).join(" \u00b7 ");
+  return{a:p.name,p:p,m:m,b:amt,c:cls,f:function(){go(p.kind,p.id)}};
+}
+function actRow(i){return itemRow(i)}
+function renderActivity(){
+  var L=$("alist");L.textContent="";var all=activities();
+  if(!all.length){L.appendChild(el("div","empty","No activity yet."));return}
+  var cur=null;
+  all.forEach(function(a){
+    if(a.date!==cur){cur=a.date;var h=el("div","t",dayLabel(a.date));h.style.marginTop="18px";h.style.color="var(--accent)";L.appendChild(h)}
+    L.appendChild(actRow(actItem(a,false)));
+  });
+}
+function renderRecent(){
+  var R=$("recent");R.textContent="";
+  var b=box("Recent activity",activities().slice(0,8).map(function(a){return actItem(a,true)}),"No activity yet.");
+  var more=el("button","btn s","View all activity");more.type="button";more.style.marginTop="10px";more.onclick=function(){go("activity")};
+  if(activities().length)b.appendChild(more);
+  R.appendChild(b);
+}
+function renderParty(){
+  var sup=tab==="supplier";
+  $("ptitle").textContent=sup?"Suppliers":"Customers";
+  var L=$("plist");L.textContent="";
+  var all_=ofKind(tab),q=$("psearch").value.trim().toLowerCase(),ps=all_.filter(function(p){return!q||(p.name+" "+(p.nickname||"")+" "+(p.phone||"")+" "+(p.address||"")).toLowerCase().indexOf(q)>-1});
+  if(!ps.length)L.appendChild(el("div","empty",all_.length?"No accounts match your search.":"No accounts yet. Tap the + button to add one."));
+  ps.forEach(function(p){var b=bal(p.id),r=el("div","it click"+(p.id===sel?" sel":"")),l=el("div","who"),tx=el("div");
+    tx.appendChild(el("div","t",p.name));var sm=[p.nickname&&("\u201c"+p.nickname+"\u201d"),p.phone].filter(Boolean).join(" \u00b7 ");if(sm)tx.appendChild(el("div","m",sm));l.appendChild(av(p));l.appendChild(tx);r.appendChild(l);
+    r.appendChild(el("div","r "+(b>0?"bad":"ok"),money(Math.abs(b))+(b<0?" advance":"")));
+    r.onclick=function(){sel=p.id;$("tsearch").value="";resetDate();render();toTop()};L.appendChild(r)});
+  var p=all_.filter(function(x){return x.id===sel})[0];
+  var mob=isMob();$("plistpanel").hidden=mob&&!!p;$("fab").hidden=mob&&!!p;
+  $("pdetail").hidden=!p;if(!p)return;
+  var b=bal(p.id);
+  $("dname").textContent=p.name;$("dnick").textContent=p.nickname?"Nickname: "+p.nickname:"";$("daddr").textContent=[p.phone,p.address].filter(Boolean).join(" · ");$("dav").textContent="";var bigav=av(p,true);
+  if(p.photo_path&&urls[p.photo_path]){bigav.style.cursor="pointer";bigav.tabIndex=0;bigav.setAttribute("role","button");bigav.setAttribute("aria-label","View photo");bigav.onclick=function(){showPhoto(p)};bigav.onkeydown=function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();showPhoto(p)}}}
+  $("dav").appendChild(bigav);
+  $("dbal").textContent=money(Math.abs(b));
+  $("dbal").className="big "+(b>0?"bad":"");
+  $("dsub").textContent=b===0?"No balance pending.":sup?(b>0?"You owe this supplier":"You have paid this supplier in advance"):(b>0?"This customer owes you":"This customer has paid you in advance");
+  var tt=$("ttype"),kv=tt.value;tt.textContent="";
+  [["bill",sup?"Purchase bill (on credit)":"Sale on credit"],["pay",sup?"Payment made":"Payment received"]].forEach(function(x){var o=el("option",null,x[1]);o.value=x[0];tt.appendChild(o)});tt.value=kv||"bill";
+  var rows=D.txns.filter(function(t){return t.party_id===p.id}).sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:(a.created_at<b.created_at?-1:1)});
+  var run_=0;rows.forEach(function(t){run_+=t.type==="bill"?t.amount:-t.amount;t.run=run_});
+  var T=$("tlist");T.textContent="";
+  var tq=$("tsearch").value.trim().toLowerCase(),shown=rows.filter(function(t){return!tq||((t.ref||"")+" "+(t.note||"")).toLowerCase().indexOf(tq)>-1});
+  if(!shown.length)T.appendChild(el("div","empty",rows.length?"No entries match your search.":"No entries yet."));
+  shown.slice().reverse().forEach(function(t){
+    var it=el("div","it"),l=el("div");
+    l.appendChild(el("div","t",(t.type==="bill"?(sup?"Purchase bill":"Sale on credit"):(sup?"Payment made":"Payment received"))+(t.ref?" · "+t.ref:"")));
+    l.appendChild(el("div","m",fmt(t.date)+(t.note?" · "+t.note:"")));
+    it.appendChild(l);var r=el("div","r");r.appendChild(el("div",t.type==="bill"?"bad":"",(t.type==="bill"?"+":"-")+money(t.amount)));r.appendChild(el("div","m","Balance "+money(t.run)));it.appendChild(r);
+    var a=el("div","acts"),eb=el("button","btn s","Edit");eb.type="button";eb.onclick=function(){openEdit(t,sup)};a.appendChild(eb);
+    if(t.bill_path){var vb=el("button","btn s","View bill");vb.type="button";vb.onclick=function(){showBill(t)};a.appendChild(vb)}
+    var d=el("button","btn s d","Delete");d.type="button";d.onclick=function(){if(confirm("Delete this entry?"))delTxn(t)};
+    a.appendChild(d);it.appendChild(a);T.appendChild(it);
+  });
+}
+function render(){
+  if(!user)return;renderSync();
+  $("fab").hidden=false;$("plistpanel").hidden=false;
+  document.querySelectorAll("#nav button[data-t]").forEach(function(b){b.className=b.dataset.t===tab?"on":""});
+  $("v-dash").hidden=tab!=="dash";$("v-activity").hidden=tab!=="activity";$("v-party").hidden=tab!=="supplier"&&tab!=="customer";
+  if(tab==="dash")renderDash();else if(tab==="activity")renderActivity();else renderParty();
+}
+var TARGET=800*1024;
+function compress(file,target,maxd){target=target||TARGET;maxd=maxd||2400;
+  return new Promise(function(res,rej){
+    if(file.type==="application/pdf"){file.size>4e6?rej(new Error("PDFs cannot be shrunk and this one is over 4 MB. Use a photo of the bill instead.")):res(file);return}
+    if(file.size<=target&&/^image\/(jpeg|png|webp)$/.test(file.type)){res(file);return}
+    var img=new Image(),u=URL.createObjectURL(file);
+    function end(f,v){URL.revokeObjectURL(u);f(v)}
+    img.onerror=function(){end(rej,new Error("Could not read that file. Use a photo or PDF."))};
+    img.onload=function(){
+      var dim=maxd,q=.85;
+      (function attempt(){
+        var k=Math.min(1,dim/Math.max(img.width,img.height)),c=document.createElement("canvas");
+        c.width=Math.max(1,Math.round(img.width*k));c.height=Math.max(1,Math.round(img.height*k));
+        var x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
+        c.toBlob(function(b){
+          if(!b){end(rej,new Error("Could not process that image."));return}
+          if(b.size<=target||(dim<=Math.min(1600,maxd)&&q<=.65)){end(res,b);return}
+          if(q>.65)q-=.05;else{dim=Math.round(dim*.85);q=.8}
+          attempt();
+        },"image/jpeg",q);
+      })();
+    };
+    img.src=u;
+  });
+}
+function showBill(t){
+  var b=$("dbody");b.textContent="Loading bill...";$("dlg").showModal();
+  blobGet(t.bill_path).then(function(lb){
+    if(lb)return URL.createObjectURL(lb);
+    return sb.storage.from("bills").createSignedUrl(t.bill_path,600).then(chk).then(function(r){return r.data.signedUrl});
+  }).then(function(u){
+    b.textContent="";
+    if(t.bill_type==="application/pdf"){var f=document.createElement("iframe");f.src=u;f.title="Bill";b.appendChild(f);
+      var a=el("a",null,"Open PDF in a new tab");a.href=u;a.target="_blank";a.rel="noopener";a.style.display="block";a.style.marginBottom="10px";b.appendChild(a)}
+    else{var i=document.createElement("img");i.src=u;i.alt="Bill";b.appendChild(i)}
+  }).catch(function(er){b.textContent=isNet(er)?"This bill is stored online. Connect to the internet to view it.":"Could not load bill: "+er.message});
+}
+function showPhoto(p){
+  var b=$("dbody");b.textContent="Loading photo...";$("dlg").showModal();
+  var lu=localUrls[p.photo_path];
+  (lu?Promise.resolve(lu):sb.storage.from("bills").createSignedUrl(p.photo_path,600).then(chk).then(function(r){return r.data.signedUrl})).then(function(u){
+    b.textContent="";var i=document.createElement("img");i.src=u;i.alt=p.name||"";b.appendChild(i);
+  }).catch(function(er){b.textContent=isNet(er)?"Connect to the internet to view this photo.":"Could not load photo: "+er.message});
+}
+$("dclose").onclick=function(){$("dlg").close()};
+var addKind="customer",editId=null,editT=null;
+function openAdd(k,p){addKind=k;editId=p?p.id:null;$("atitle").textContent=(p?"Edit ":"Add ")+(k==="supplier"?"supplier":"customer");$("pname").value=p?p.name:"";$("pnick").value=p&&p.nickname||"";$("pnick").hidden=k==="supplier";$("pphone").value=p&&p.phone||"";$("paddr").value=p&&p.address||"";$("pphoto").value="";$("phint").textContent=p?"Choose a new photo only to replace the current one":"Photo (optional, any size, shrunk automatically)";$("aerr").textContent="";$("adlg").showModal();$("pname").focus()}
+$("fabbtn").onclick=function(){var m=$("fabmenu");m.hidden=!m.hidden;this.setAttribute("aria-expanded",String(!m.hidden))};
+$("fabmenu").onclick=function(e){var k=e.target.dataset&&e.target.dataset.k;if(k){this.hidden=true;$("fabbtn").setAttribute("aria-expanded","false");openAdd(k)}};
+$("acancel").onclick=function(){$("adlg").close()};
+$("asave").onclick=function(){
+  var n=$("pname").value.trim(),f=$("pphoto").files[0],btn=this,ae=$("aerr"),isEdit=!!editId,id=editId||uid();
+  if(!n){ae.textContent="Enter a name.";return}
+  ae.textContent="";btn.disabled=true;
+  var row={name:n,phone:$("pphone").value.trim(),address:$("paddr").value.trim()};
+  var nk=$("pnick").value.trim();if(addKind==="customer"&&(nk||D.parties.some(function(x){return"nickname"in x})))row.nickname=nk;
+  (f?compress(f,100*1024,640).then(function(b){var pa=user.id+"/photo-"+id;return blobPut(pa,b).then(function(){row.photo_path=pa;return pa})}):Promise.resolve(null))
+    .then(function(pa){
+      if(isEdit)updParty(id,row,pa);else insParty(Object.assign({id:id,user_id:user.id,kind:addKind},row),pa);
+      $("adlg").close();if(!isEdit)go(addKind,id);
+    })
+    .catch(function(e){ae.textContent=e.message}).then(function(){btn.disabled=false});
+};
+$("pedit").onclick=function(){var p=D.parties.filter(function(x){return x.id===sel})[0];if(p)openAdd(p.kind,p)};
+function openEdit(t,sup){
+  editT=t;var e=$("etype");e.textContent="";
+  [["bill",sup?"Purchase bill (on credit)":"Sale on credit"],["pay",sup?"Payment made":"Payment received"]].forEach(function(x){var o=el("option",null,x[1]);o.value=x[0];e.appendChild(o)});
+  e.value=t.type;$("eamt").value=t.amount;$("edate").value=t.date;$("eref").value=t.ref||"";$("enote").value=t.note||"";$("ebill").value="";$("eerr").textContent="";$("edlg").showModal();
+}
+$("ecancel").onclick=function(){$("edlg").close()};
+$("esave").onclick=function(){
+  var a=parseFloat($("eamt").value),ee=$("eerr"),t=editT,f=$("ebill").files[0],btn=this;
+  if(!(a>0)){ee.textContent="Enter an amount above zero.";return}
+  if(!$("edate").value){ee.textContent="Pick a date.";return}
+  ee.textContent="";btn.disabled=true;
+  var row={type:$("etype").value,amount:a,date:$("edate").value,ref:$("eref").value.trim(),note:$("enote").value.trim()};
+  (f?compress(f).then(function(b){var pa=user.id+"/"+t.id;return blobPut(pa,b).then(function(){row.bill_path=pa;row.bill_name=f.name;row.bill_type=b.type;return pa})}):Promise.resolve(null))
+    .then(function(pa){updTxn(t.id,row,pa);$("edlg").close()})
+    .catch(function(e){ee.textContent=e.message}).then(function(){btn.disabled=false});
+};
+$("pback").onclick=function(){sel=null;render();toTop()};
+window.matchMedia("(max-width:859px)").addEventListener("change",function(){render()});
+$("nav").onclick=function(e){var t=e.target.dataset&&e.target.dataset.t;if(t)go(t)};
+["psearch","tsearch"].forEach(function(i){$(i).addEventListener("input",renderParty)});
+
+$("tadd").onclick=function(){
+  var a=parseFloat($("tamt").value);if(!(a>0)){say("Enter an amount above zero.");return}
+  var f=$("tbill").files[0],btn=this,id=uid(),row={id:id,user_id:user.id,party_id:sel,type:$("ttype").value,date:$("tdate").value||today(),amount:a,ref:$("tref").value.trim(),note:$("tnote").value.trim()};
+  btn.disabled=true;say("");
+  (f?compress(f).then(function(blob){var pa=user.id+"/"+id;return blobPut(pa,blob).then(function(){row.bill_path=pa;row.bill_name=f.name;row.bill_type=blob.type;return pa})}):Promise.resolve(null))
+    .then(function(pa){insTxn(row,pa);["tamt","tref","tnote","tbill"].forEach(function(i){$(i).value=""});resetDate()})
+    .catch(function(e){say(e.message)}).then(function(){btn.disabled=false});
+};
+$("pdel").onclick=function(){if(confirm("Delete this account and all its entries?")){var p=pById(sel);sel=null;if(p)delParty(p);else render()}};
+
+// ---- Pay now (QR) ----
+var payCtx=null;
+function crc16(t){var c=65535;for(var i=0;i<t.length;i++){c^=t.charCodeAt(i)<<8;for(var j=0;j<8;j++)c=c&32768?((c<<1)^4129)&65535:(c<<1)&65535}return c.toString(16).toUpperCase().padStart(4,"0")}
+function parseTLV(t){var o=[],i=0;while(i<t.length){var tg=t.substr(i,2),l=parseInt(t.substr(i+2,2),10);if(isNaN(l))throw 0;var v=t.substr(i+4,l);if(v.length!==l)throw 0;o.push([tg,v]);i+=4+l}return o}
+function emvWithAmount(base,amount){
+  var tags;try{tags=parseTLV(base.trim())}catch(e){throw new Error("That does not look like a valid merchant QR text.")}
+  tags=tags.filter(function(x){return x[0]!=="54"&&x[0]!=="63"}).map(function(x){return x[0]==="01"?["01","12"]:x});
+  if($("qcur").value.trim()==="NPR"&&!tags.some(function(x){return x[0]==="53"}))tags.push(["53","524"]);
+  var a=amount.toFixed(2).replace(/\.00$/,""),idx=-1;
+  tags.forEach(function(x,k){if(idx<0&&x[0]>"54")idx=k});
+  var e=["54",a];if(idx<0)tags.push(e);else tags.splice(idx,0,e);
+  var t=tags.map(function(x){return x[0]+String(x[1].length).padStart(2,"0")+x[1]}).join("")+"6304";
+  return t+crc16(t);
+}
+function payBuild(a){
+  if($("qmode").value==="emv"){
+    if(!$("qemv").value.trim())throw new Error("Paste your merchant QR text in Payment setup below.");
+    return emvWithAmount($("qemv").value,a);
+  }
+  if(!$("qpa").value.trim())throw new Error("Enter your UPI ID in Payment setup below.");
+  var p=new URLSearchParams({pa:$("qpa").value.trim(),pn:$("qpn").value.trim()||"Shop",cu:$("qcur").value.trim()||"INR",am:a.toFixed(2)}),n=$("paynote").value.trim();
+  if(n)p.set("tn",n);
+  return "upi://pay?"+p.toString();
+}
+function payRender(){
+  var out=$("payqr"),tot=$("paytot"),er=$("payerr");er.textContent="";out.textContent="";tot.textContent="";
+  var a=parseFloat($("payamt").value)||0;
+  if(!(a>0)){tot.textContent="Type an amount and the QR will appear.";return}
+  try{
+    if(!window.qrcode)throw new Error("QR maker could not load. Check your internet and reopen the app.");
+    var data=payBuild(a),q=window.qrcode(0,"M");q.addData(data);q.make();
+    out.innerHTML=q.createSvgTag({cellSize:6,margin:0,scalable:true});
+    tot.textContent=($("qcur").value.trim()||"")+" "+a.toFixed(2)+" \u00b7 Ask the customer to scan with their payment app";
+  }catch(e){er.textContent=e.message;if(/setup/i.test(e.message)||/valid merchant/i.test(e.message))$("paysetup").open=true}
+}
+function paySync(){var m=$("qmode").value;$("qemvbox").hidden=m!=="emv";$("qupibox").hidden=m!=="upi";$("paynotebox").hidden=m!=="upi"}
+function loadPayCfg(){
+  var c=null;try{c=(user&&user.user_metadata&&user.user_metadata.pay)||JSON.parse(localStorage.getItem("pay_cfg")||"null")}catch(e){}
+  c=c||{};$("qmode").value=c.mode||"emv";$("qemv").value=c.emv||"";$("qpa").value=c.pa||"";$("qpn").value=c.pn||"";$("qcur").value=c.cur||"NPR";paySync();
+}
+function openPay(p){
+  payCtx=p||null;var b=p?bal(p.id):0;
+  $("payamt").value=b>0?b.toFixed(2):"";
+  $("paywho").hidden=!p;$("paywho").textContent=p?"Customer: "+p.name:"";
+  $("payrec").hidden=!(p&&p.kind==="customer");
+  $("paysetup").open=false;$("qmsg").textContent="";
+  $("paydlg").showModal();payRender();
+  if(!$("payamt").value)$("payamt").focus();
+}
+[100,250,500,1000].forEach(function(n){var b=el("button","btn",String(n));b.type="button";b.onclick=function(){$("payamt").value=n;payRender()};$("paychips").appendChild(b)});
+$("payamt").addEventListener("input",payRender);
+$("paynote").addEventListener("input",payRender);
+["qmode","qemv","qpa","qpn","qcur"].forEach(function(i){$(i).addEventListener("input",function(){if(i==="qmode")paySync();$("qmsg").textContent="";payRender()})});
+$("qmode").addEventListener("change",function(){paySync();payRender()});
+$("qsave").onclick=function(){
+  var c={mode:$("qmode").value,emv:$("qemv").value.trim(),pa:$("qpa").value.trim(),pn:$("qpn").value.trim(),cur:$("qcur").value.trim()||"NPR"};
+  try{localStorage.setItem("pay_cfg",JSON.stringify(c))}catch(e){}
+  $("qmsg").textContent="Saving...";
+  sb.auth.updateUser({data:{pay:c}}).then(function(r){$("qmsg").textContent=r.error?"Saved on this phone only.":"Saved."}).catch(function(){$("qmsg").textContent="Saved on this phone only."});
+};
+$("paynow").onclick=function(){openPay(null)};
+$("dpay").onclick=function(){var p=D.parties.filter(function(x){return x.id===sel})[0];if(p)openPay(p)};
+$("payclose").onclick=function(){$("paydlg").close()};
+$("payrec").onclick=function(){
+  var a=parseFloat($("payamt").value),p=payCtx;$("paydlg").close();if(!p)return;
+  go("customer",p.id);$("ttype").value="pay";$("tamt").value=a>0?a:"";
+  say("Check the entry below, then tap Save entry.");$("tamt").scrollIntoView({block:"center"});
+};
+
+function authMsg(t,ok){var m=$("amsg");m.textContent=t;m.style.color=ok?"var(--accent)":"var(--bad)"}
+var cachedUser=null;try{cachedUser=JSON.parse(localStorage.getItem("sl_user")||"null")}catch(e){}
+function setUser(sess){
+  var nu=sess&&sess.user||null;
+  if(nu&&user&&nu.id===user.id){user=nu;kick();return}
+  user=nu;$("auth").hidden=!!nu;$("app").hidden=!nu;$("who").hidden=!nu;
+  if(nu){
+    $("email").textContent=nu.email;authMsg("");
+    try{localStorage.setItem("sl_user",JSON.stringify({id:nu.id,email:nu.email,meta:nu.user_metadata||{}}));cachedUser=JSON.parse(localStorage.getItem("sl_user"))}catch(e){}
+    loadPayCfg();resetDate();
+    ready=false;
+    openState().then(loadSafety).then(function(){ready=true;render();kick()});
+    try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+  }else{ready=false;D={parties:[],txns:[],products:[]};Q=[];P=[];localUrls={};tab="dash";sel=null}
+}
+function creds(){return{email:$("aem").value.trim(),password:$("apw").value}}
+$("signin").onclick=function(){authMsg("");sb.auth.signInWithPassword(creds()).then(function(r){if(r.error)authMsg(r.error.message)})};
+$("signup").onclick=function(){authMsg("");sb.auth.signUp(creds()).then(function(r){if(r.error)authMsg(r.error.message);else if(!r.data.session)authMsg("Check your email to confirm your account, then sign in.",true)})};
+$("signout").onclick=function(){
+  if((Q.length||P.length)&&!confirm("Some changes are not uploaded yet. They stay safe on this phone and upload when you sign in again. Sign out anyway?"))return;
+  sb.auth.signOut().then(function(r){if(r&&r.error)say("Could not sign out. Check your internet and try again.");else{try{localStorage.removeItem("sl_user")}catch(e){}cachedUser=null}});
+};
+if(!sb||SB_URL.indexOf("PASTE")===0)authMsg("Setup needed: add your Supabase URL and key near the top of the script.");
+else sb.auth.onAuthStateChange(function(ev,sess){
+  if(!sess&&ev!=="SIGNED_OUT"&&navigator.onLine===false&&cachedUser){
+    if(!user)setUser({user:{id:cachedUser.id,email:cachedUser.email,user_metadata:cachedUser.meta||{}}});
+    return;
+  }
+  setUser(sess);
+});
+})();
+</script>
+<script>
+if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("/sw.js").catch(function(){})})}
+</script>
+</body>
+</html>
