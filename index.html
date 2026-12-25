@@ -677,7 +677,7 @@ $("datefmt").onchange=function(){
 };
 
 // ---- Settings, cash purchases, today's totals, staff (view-only) accounts ----
-var FEATS=[["activity","Activity tab"],["today","Today's credit given and collected"],["recent","Recent activity on the dashboard"],["aging","Late payment and purchase reminders"],["lists","Biggest dues lists"],["payNow","Pay now (QR) button"],["cashPurchase","Cash purchase entries for suppliers"],["nickname","Customer nickname"],["bills","Bill photo or PDF attachments"]];
+var FEATS=[["activity","Activity tab"],["today","Today's credit totals (customers and suppliers)"],["recent","Recent activity on the dashboard"],["aging","Late payment and purchase reminders"],["lists","Biggest dues lists"],["payNow","Pay now (QR) button"],["cashPurchase","Cash purchase entries for suppliers"],["nickname","Customer nickname"],["bills","Bill photo or PDF attachments"]];
 function defSet(){var f={};FEATS.forEach(function(x){f[x[0]]=true});return{storeName:"",currency:"Rs",features:f,pay:null}}
 function mergeSet(o){
   var d=defSet();if(!o||typeof o!=="object")return d;
@@ -699,19 +699,31 @@ function typeOpts(sup,cur){
 function lastBuy(pid){var d=null;D.txns.forEach(function(t){if(t.party_id===pid&&(t.type==="bill"||t.type==="cash")&&(!d||t.date>d))d=t.date});return d}
 function renderToday(){
   var T=$("todaybox");T.textContent="";if(!feat("today"))return;
-  var td=today(),g=0,c=0,ng=0,nc=0;
+  var td=today(),c={bill:0,pay:0,nb:0,np:0},u={bill:0,pay:0,cash:0,nb:0,np:0,nc:0};
   D.txns.forEach(function(t){
-    if(t.date!==td)return;var p=pOf(t.party_id);if(!p||p.kind!=="customer")return;
-    if(t.type==="bill"){g+=t.amount;ng++}else if(t.type==="pay"){c+=t.amount;nc++}
+    if(t.date!==td)return;var p=pOf(t.party_id);if(!p)return;
+    if(p.kind==="customer"){
+      if(t.type==="bill"){c.bill+=t.amount;c.nb++}else if(t.type==="pay"){c.pay+=t.amount;c.np++}
+    }else{
+      if(t.type==="bill"){u.bill+=t.amount;u.nb++}else if(t.type==="pay"){u.pay+=t.amount;u.np++}else if(t.type==="cash"){u.cash+=t.amount;u.nc++}
+    }
   });
   var h=el("div","sub","Today \u00b7 "+fmt(td));h.style.marginBottom="6px";T.appendChild(h);
-  var w=el("div","cards");
-  [["Credit given today",g,ng],["Credit collected today",c,nc]].forEach(function(x){
-    var b=el("button","card");b.type="button";
-    b.appendChild(el("span","sub",x[0]));b.appendChild(el("span","big",money(x[1])));b.appendChild(el("span","sub",x[2]+(x[2]===1?" entry":" entries")));
-    b.onclick=function(){go(feat("activity")?"activity":"customer")};w.appendChild(b);
-  });
-  T.appendChild(w);
+  function group(title,items,extra){
+    var g=el("div","t",title);g.style.margin="10px 0 6px";T.appendChild(g);
+    var w=el("div","cards");
+    items.forEach(function(x){
+      var b=el("button","card");b.type="button";
+      b.appendChild(el("span","sub",x[0]));b.appendChild(el("span","big",money(x[1])));b.appendChild(el("span","sub",x[2]+(x[2]===1?" entry":" entries")));
+      b.onclick=function(){go(feat("activity")?"activity":x[3])};w.appendChild(b);
+    });
+    T.appendChild(w);
+    if(extra)T.appendChild(extra);
+  }
+  group("Customers",[["Credit given to customers",c.bill,c.nb,"customer"],["Received from customers",c.pay,c.np,"customer"]]);
+  var ex=null;
+  if(feat("cashPurchase")){ex=el("div","sub","Cash purchases today: "+money(u.cash)+" ("+u.nc+(u.nc===1?" entry":" entries")+")");ex.style.marginTop="6px"}
+  group("Suppliers",[["Credit received from suppliers",u.bill,u.nb,"supplier"],["Paid to suppliers",u.pay,u.np,"supplier"]],ex);
 }
 function applySettings(){
   if(!user)return;
