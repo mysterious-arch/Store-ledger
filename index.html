@@ -66,6 +66,9 @@ dialog iframe{width:100%;height:65vh;border:0;margin-bottom:10px}
 #bkdlg .col{display:flex;flex-direction:column;gap:8px;margin:10px 0}
 .bsd{display:grid;grid-template-columns:.8fr 1.5fr 1.1fr;gap:6px}
 #syncbar select{width:auto;padding:4px 6px;font-size:.8rem}
+#setdlg{max-width:440px;max-height:90vh;overflow:auto}
+#setdlg h3{margin:16px 0 4px;font-size:1rem}
+#setdlg .it{align-items:center}
 #syncbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;font-size:.85rem;color:var(--mute)}
 .dot{width:10px;height:10px;border-radius:50%;display:inline-block;background:var(--mute);flex:none}
 .dot.ok{background:#16a34a}.dot.warn{background:var(--warn,#d97706)}.dot.bad{background:var(--bad)}
@@ -90,7 +93,7 @@ dialog iframe{width:100%;height:65vh;border:0;margin-bottom:10px}
 <main>
   <div class="top">
     <div><h1>Store ledger</h1>
-      <div class="sub" id="who" hidden><span id="email"></span> <button class="btn s" id="signout" type="button">Sign out</button></div></div>
+      <div class="sub" id="who" hidden><span id="email"></span> <button class="btn s" id="setopen" type="button">Settings</button> <button class="btn s" id="signout" type="button">Sign out</button></div></div>
     <div class="err" id="msg" role="alert"></div>
   </div>
 
@@ -102,13 +105,14 @@ dialog iframe{width:100%;height:65vh;border:0;margin-bottom:10px}
   </section>
 
   <div id="app" hidden>
-    <div id="syncbar"><span class="dot ok" id="sdot"></span><span id="stxt"></span><button class="btn s" id="ssync" type="button">Sync now</button><button class="btn s" id="bkopen" type="button">Backup</button><select id="datefmt" aria-label="Date style"><option value="bs-en">Nepali date (7 Poush 2083)</option><option value="bs-ne">नेपाली मिति (७ पौष २०८३)</option><option value="ad">English date (22 Dec 2026)</option></select></div>
+    <div id="syncbar"><span class="dot ok" id="sdot"></span><span id="stxt"></span><button class="btn s" id="ssync" type="button">Sync now</button><button class="btn s" id="bkopen" type="button">Backup</button></div>
   <div class="err" id="serr" role="status"></div>
   <div id="bkhint"></div>
   <div id="pendbox"></div>
   <nav id="nav"><button data-t="dash">Dashboard</button><button data-t="activity">Activity</button><button data-t="supplier">Suppliers</button><button data-t="customer">Customers</button><button class="paynow" id="paynow" type="button">Pay now</button></nav>
 
     <section id="v-dash">
+      <div id="todaybox"></div>
       <div class="cards" id="cards"></div>
       <div id="recent"></div>
       <div class="three" id="lists"></div>
@@ -138,12 +142,12 @@ dialog iframe{width:100%;height:65vh;border:0;margin-bottom:10px}
           <div style="margin:6px 0 4px"><button class="btn s" id="pedit" type="button">Edit account</button> <button class="btn s p" id="dpay" type="button">Pay now</button></div>
           <div class="big" id="dbal" style="font-size:1.8rem;font-weight:700"></div>
           <div class="sub" id="dsub" style="margin-bottom:12px"></div>
-          <div class="f"><select id="ttype" aria-label="Type"></select><input id="tamt" type="number" min="0" step="any" placeholder="Amount" aria-label="Amount"></div>
+          <div id="tform"><div class="f"><select id="ttype" aria-label="Type"></select><input id="tamt" type="number" min="0" step="any" placeholder="Amount" aria-label="Amount"></div>
           <div class="f" style="grid-template-columns:1fr"><div id="tdate" role="group" aria-label="Date"></div></div>
           <div class="f"><input id="tref" placeholder="Bill number (optional)" aria-label="Bill number"><input id="tnote" placeholder="Note (optional)" aria-label="Note"></div>
           <div class="sub" style="margin:2px 0 4px">Bill photo of any size (shrunk automatically) or PDF up to 4 MB, optional</div>
           <div class="f"><input id="tbill" type="file" accept="image/*,application/pdf" aria-label="Bill photo or PDF"></div>
-          <button class="btn p" id="tadd" type="button">Save entry</button>
+          <button class="btn p" id="tadd" type="button">Save entry</button></div>
           <input id="tsearch" type="search" placeholder="Search bill number or note" aria-label="Search entries" style="margin-top:14px">
           <div id="tlist" style="margin-top:8px"></div>
           <button class="btn s d" id="pdel" type="button" style="margin-top:14px">Delete this account</button>
@@ -173,6 +177,31 @@ dialog iframe{width:100%;height:65vh;border:0;margin-bottom:10px}
   <div class="f" style="grid-template-columns:1fr"><input id="ebill" type="file" accept="image/*,application/pdf" aria-label="New bill photo or PDF"></div>
   <div class="err" id="eerr" role="alert"></div>
   <div class="f"><button class="btn p" id="esave" type="button">Save changes</button><button class="btn" id="ecancel" type="button">Cancel</button></div>
+</dialog>
+<dialog id="setdlg">
+  <h2>Settings</h2>
+  <div class="sub" id="setwho"></div>
+  <h3>Store</h3>
+  <div class="f" style="grid-template-columns:1fr"><input id="sname" placeholder="Store name" aria-label="Store name" maxlength="60"><input id="scur" placeholder="Currency label, for example Rs" aria-label="Currency label" maxlength="6"></div>
+  <div id="setfeat"><h3>Features</h3><div class="sub">Turn parts of the app on or off. Staff accounts follow the same choices.</div><div id="featlist"></div></div>
+  <h3>On this phone</h3>
+  <div class="f" style="grid-template-columns:1fr"><select id="datefmt" aria-label="Date style"><option value="bs-en">Nepali date (7 Poush 2083)</option><option value="bs-ne">नेपाली मिति (७ पौष २०८३)</option><option value="ad">English date (22 Dec 2026)</option></select><select id="bkdays" aria-label="Backup reminder"><option value="0">Backup reminder: off</option><option value="3">Remind me to back up every 3 days</option><option value="7">Remind me to back up every 7 days</option><option value="14">Remind me to back up every 14 days</option><option value="30">Remind me to back up every 30 days</option></select></div>
+  <div id="setstaff"><h3>Staff accounts</h3>
+    <div class="sub">Staff can see everything but cannot add, edit or delete. Add their email here. They then tap Create account on the sign-in screen with that same email.</div>
+    <div id="stafflist" style="margin-top:6px"></div>
+    <div class="f" style="margin-top:8px"><input id="stemail" type="email" placeholder="Staff email" aria-label="Staff email" autocomplete="off"><input id="stname" placeholder="Name (optional)" aria-label="Staff name"></div>
+    <button class="btn p" id="stadd" type="button" style="margin-top:6px">Add staff</button>
+    <div class="sub" id="stmsg" role="status" style="margin-top:6px"></div>
+    <h3>Database setup (one time)</h3>
+    <div class="sub">Needed for staff accounts, shared settings and cash purchases. Tap Copy, open Supabase, go to SQL Editor, paste, and tap Run.</div>
+    <button class="btn s" id="sqlcopy" type="button" style="margin-top:6px">Copy setup SQL</button>
+    <div class="sub" id="sqlmsg" role="status" style="margin-top:6px"></div>
+  </div>
+  <h3>Change password</h3>
+  <div class="f" style="grid-template-columns:1fr"><input id="pwold" type="password" placeholder="Current password" autocomplete="current-password" aria-label="Current password"><input id="pwnew" type="password" placeholder="New password (6 or more characters)" autocomplete="new-password" aria-label="New password"><input id="pwnew2" type="password" placeholder="Repeat new password" autocomplete="new-password" aria-label="Repeat new password"></div>
+  <button class="btn" id="pwsave" type="button" style="margin-top:6px">Change password</button>
+  <div class="sub" id="pwmsg" role="status" style="margin-top:6px"></div>
+  <div class="f" style="margin-top:14px"><button class="btn p" id="setsave" type="button">Save settings</button><button class="btn" id="setclose" type="button">Close</button></div>
 </dialog>
 <dialog id="bkdlg">
   <h2>Backup &amp; restore</h2>
@@ -225,7 +254,7 @@ var $=function(i){return document.getElementById(i)};
 var urls={},localUrls={},photoT={},Q=[],P=[],lastSync=null,syncing=false,again=false,netOK=true,synTimer=null,lastErr="",ready=false,safety=null,sb=null,user=null,D={parties:[],txns:[],products:[]},tab="dash",sel=null;
 try{sb=window.supabase.createClient(SB_URL,SB_KEY)}catch(e){}
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
-function money(n){return "Rs "+Number(n).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}
+function money(n){return ((SET&&SET.currency)||"Rs")+" "+Number(n).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}
 function today(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function uid(){return DEV+"-"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 function say(m){$("msg").textContent=m||""}
@@ -241,7 +270,7 @@ function kvGet(k){return idb().then(function(db){return new Promise(function(res
 function kvSet(k,v){return idb().then(function(db){return new Promise(function(res,rej){var t=db.transaction("kv","readwrite");t.objectStore("kv").put(v,k);t.oncomplete=function(){res(true)};t.onerror=function(){rej(t.error)};t.onabort=function(){rej(t.error)}})}).catch(function(){return false})}
 function kvDel(k){return idb().then(function(db){return new Promise(function(res,rej){var t=db.transaction("kv","readwrite");t.objectStore("kv").delete(k);t.oncomplete=function(){res(true)};t.onerror=function(){rej(t.error)}})}).catch(function(){return false})}
 function key(s){return "u:"+user.id+":"+s}
-function persist(){if(!user||!ready)return Promise.resolve();return kvSet(key("state"),{parties:D.parties,txns:D.txns,Q:Q,P:P,last:lastSync,photoT:photoT})}
+function persist(){if(!user||!ready)return Promise.resolve();return kvSet(key("state"),{parties:D.parties,txns:D.txns,Q:Q,P:P,last:lastSync,photoT:photoT,role:role,owner:ownerId,set:SET,sdirty:settingsDirty})}
 function revoke(p){if(localUrls[p]){try{URL.revokeObjectURL(localUrls[p])}catch(e){}delete localUrls[p]}}
 function blobPut(path,b){
   return b.arrayBuffer().then(function(buf){
@@ -269,7 +298,7 @@ function applyOp(op){
   }
 }
 function applyQ(){Q.forEach(applyOp)}
-function enq(op){fileNote="";op.id=uid();op.at=new Date().toISOString();applyOp(op);Q.push(op);persist();render();kick()}
+function enq(op){if(readOnly)return;fileNote="";op.id=uid();op.at=new Date().toISOString();applyOp(op);Q.push(op);persist();render();kick()}
 function qFind(t,k,eid){return Q.filter(function(o){return o.t===t&&o.k===k&&o.eid===eid})[0]}
 function done(){persist();render();kick()}
 
@@ -368,7 +397,7 @@ function pushQueue(){
 }
 function fetchAll(t){
   var out=[];
-  function pg(i){return sb.from(t).select("*").order("id").range(i,i+999).then(chk).then(function(r){var d=r.data||[];out=out.concat(d);return d.length===1000?pg(i+1000):out})}
+  function pg(i){var q=sb.from(t).select("*");if(readOnly)q=q.eq("user_id",ownerId);return q.order("id").range(i,i+999).then(chk).then(function(r){var d=r.data||[];out=out.concat(d);return d.length===1000?pg(i+1000):out})}
   return pg(0);
 }
 function signUrls(){
@@ -397,15 +426,15 @@ function sync(){
   syncing=true;lastErr="";renderSync();
   return sb.auth.getSession().then(function(r){
     if(!r||!r.data||!r.data.session)throw new Error("offline-auth");
-    return pushQueue();
-  }).then(pullAll).then(function(){netOK=true;lastSync=Date.now();return cachePhotos()}).catch(function(e){
+    return resolveRole().then(applyRole);
+  }).then(function(){return readOnly?null:pushQueue()}).then(pushSettings).then(pullAll).then(pullSettings).then(function(){netOK=true;lastSync=Date.now();return cachePhotos()}).catch(function(e){
     if(isNet(e))netOK=false;else{netOK=true;lastErr=(e&&e.message)||String(e)}
   }).then(function(){syncing=false;persist();render();if(again){again=false;kick()}});
 }
 function kick(){clearTimeout(synTimer);synTimer=setTimeout(sync,200)}
 
 // ---- Status bar and Pending entries box ----
-function txLabel(t,sup){return t.type==="bill"?(sup?"Purchase bill":"Sale on credit"):(sup?"Payment made":"Payment received")}
+function txLabel(t,sup){return t.type==="cash"?"Cash purchase":t.type==="bill"?(sup?"Purchase bill":"Sale on credit"):(sup?"Payment made":"Payment received")}
 function txLine(t,sup){return [txLabel(t,sup),money(t.amount),fmt(t.date),t.ref&&("Bill "+t.ref),t.note].filter(Boolean).join(" \u00b7 ")}
 function renderSync(){
   var n=Q.length,bad=Q.filter(function(o){return o.err}),on=netOK&&navigator.onLine!==false;
@@ -415,13 +444,15 @@ function renderSync(){
   $("stxt").textContent=t.join(" \u00b7 ");
   $("sdot").className="dot "+((bad.length||P.length||lastErr)?"bad":(n||!on)?"warn":"ok");
   var er="";
-  if(bad.length){var m=bad[0].err;er="Could not upload "+bad.length+(bad.length===1?" change: ":" changes: ")+(/nickname/i.test(m)?"the database has no nickname column yet. Add it in Supabase (see the SQL step).":m)}
+  if(bad.length){var m=bad[0].err;er="Could not upload "+bad.length+(bad.length===1?" change: ":" changes: ")+(/nickname|check constraint|txns_type/i.test(m)?"the database needs a one-time update (nickname, cash purchases). Open Settings, tap Copy setup SQL, paste it in Supabase SQL Editor and run it.":m)}
   else if(lastErr)er="Sync problem: "+lastErr;
   else if(fileNote)er=fileNote;
+  else if(settingsErr)er="Settings are saved on this phone only. Open Settings and tap Copy setup SQL to share them with staff and other phones.";
   $("serr").textContent=er;$("ssync").disabled=syncing;
   var h="",lb=lastBk();
-  if(safety&&safety.warn)h="Your online data is much smaller than before. A safe copy is kept on this phone. Tap Backup to restore it.";
-  else if(D.parties.length){if(!lb)h="You have not saved a backup yet. Tap Backup to save one.";else if(Date.now()-lb>7*864e5)h="Last backup was "+agoTs(lb)+". Tap Backup to save a new one."}
+  if(readOnly)h="";
+  else if(safety&&safety.warn)h="Your online data is much smaller than before. A safe copy is kept on this phone. Tap Backup to restore it.";
+  else if(D.parties.length&&bkDays()>0){if(!lb)h="You have not saved a backup yet. Tap Backup to save one.";else if(Date.now()-lb>bkDays()*864e5)h="Last backup was "+agoTs(lb)+". Tap Backup to save a new one."}
   $("bkhint").textContent=h;
   renderPend();
 }
@@ -477,7 +508,10 @@ function resolvePend(it,how){
 function openState(){
   return kvGet(key("state")).then(function(st){
     D={parties:[],txns:[],products:[]};Q=[];P=[];lastSync=null;photoT={};localUrls={};
-    if(st){D.parties=st.parties||[];D.txns=st.txns||[];Q=st.Q||[];P=st.P||[];lastSync=st.last||null;photoT=st.photoT||{}}
+    role="owner";ownerId=user.id;readOnly=false;roleKnown=false;SET=defSet();settingsDirty=false;
+    if(st){D.parties=st.parties||[];D.txns=st.txns||[];Q=st.Q||[];P=st.P||[];lastSync=st.last||null;photoT=st.photoT||{};
+      if(st.role){role=st.role;ownerId=st.owner||user.id;readOnly=role==="staff";roleKnown=true}
+      SET=mergeSet(st.set);settingsDirty=!!st.sdirty}
     return Promise.all(D.parties.filter(function(p){return p.photo_path}).map(function(p){
       return blobGet(p.photo_path).then(function(b){if(b){try{localUrls[p.photo_path]=URL.createObjectURL(b)}catch(e){}}})}));
   });
@@ -486,6 +520,7 @@ function openState(){
 // ---- Backup & restore ----
 function loadSafety(){return kvGet(key("safety")).then(function(v){safety=v||null})}
 function keepSafety(p,t){
+  if(readOnly)return;
   var n=p.length+t.length;
   if(safety&&safety.parties.length+safety.txns.length>=n){safety.warn=true}
   else safety={at:Date.now(),parties:p,txns:t,warn:true};
@@ -536,6 +571,7 @@ function planRestore(d){
   return{np:np,nt:nt};
 }
 function doRestore(plan){
+  if(readOnly)return;
   var at=new Date().toISOString();
   function add(t,r){r=Object.assign({},r,{user_id:user.id});var op={id:uid(),at:at,t:t,k:"ins",eid:r.id,pid:t==="party"?r.id:r.party_id,row:r,blob:null,force:true};applyOp(op);Q.push(op)}
   plan.np.forEach(function(p){add("party",p)});
@@ -639,12 +675,177 @@ $("datefmt").onchange=function(){
   dstyle=this.value;try{localStorage.setItem("sl_datefmt",dstyle)}catch(e){}
   $("tdate").rebuild();$("edate").rebuild();render();
 };
+
+// ---- Settings, cash purchases, today's totals, staff (view-only) accounts ----
+var FEATS=[["activity","Activity tab"],["today","Today's credit given and collected"],["recent","Recent activity on the dashboard"],["aging","Late payment and purchase reminders"],["lists","Biggest dues lists"],["payNow","Pay now (QR) button"],["cashPurchase","Cash purchase entries for suppliers"],["nickname","Customer nickname"],["bills","Bill photo or PDF attachments"]];
+function defSet(){var f={};FEATS.forEach(function(x){f[x[0]]=true});return{storeName:"",currency:"Rs",features:f,pay:null}}
+function mergeSet(o){
+  var d=defSet();if(!o||typeof o!=="object")return d;
+  if(typeof o.storeName==="string")d.storeName=o.storeName;
+  if(typeof o.currency==="string"&&o.currency)d.currency=o.currency;
+  if(o.features&&typeof o.features==="object")Object.keys(d.features).forEach(function(k){if(o.features[k]===false)d.features[k]=false});
+  if(o.pay&&typeof o.pay==="object")d.pay=o.pay;
+  return d;
+}
+var role="owner",ownerId=null,readOnly=false,roleKnown=false,SET=defSet(),settingsDirty=false,settingsErr="";
+function feat(k){return!SET||!SET.features||SET.features[k]!==false}
+function bkDays(){var v=7;try{var x=localStorage.getItem("sl_bkdays");if(x!==null&&x!=="")v=Number(x)}catch(e){}return isNaN(v)?7:v}
+function tSign(t){return t.type==="bill"?1:t.type==="pay"?-1:0}
+function typeOpts(sup,cur){
+  var a=[["bill",sup?"Purchase bill (on credit)":"Sale on credit"],["pay",sup?"Payment made":"Payment received"]];
+  if(sup&&(feat("cashPurchase")||cur==="cash"))a.push(["cash","Cash purchase (paid in cash)"]);
+  return a;
+}
+function lastBuy(pid){var d=null;D.txns.forEach(function(t){if(t.party_id===pid&&(t.type==="bill"||t.type==="cash")&&(!d||t.date>d))d=t.date});return d}
+function renderToday(){
+  var T=$("todaybox");T.textContent="";if(!feat("today"))return;
+  var td=today(),g=0,c=0,ng=0,nc=0;
+  D.txns.forEach(function(t){
+    if(t.date!==td)return;var p=pOf(t.party_id);if(!p||p.kind!=="customer")return;
+    if(t.type==="bill"){g+=t.amount;ng++}else if(t.type==="pay"){c+=t.amount;nc++}
+  });
+  var h=el("div","sub","Today \u00b7 "+fmt(td));h.style.marginBottom="6px";T.appendChild(h);
+  var w=el("div","cards");
+  [["Credit given today",g,ng],["Credit collected today",c,nc]].forEach(function(x){
+    var b=el("button","card");b.type="button";
+    b.appendChild(el("span","sub",x[0]));b.appendChild(el("span","big",money(x[1])));b.appendChild(el("span","sub",x[2]+(x[2]===1?" entry":" entries")));
+    b.onclick=function(){go(feat("activity")?"activity":"customer")};w.appendChild(b);
+  });
+  T.appendChild(w);
+}
+function applySettings(){
+  if(!user)return;
+  var nm=SET.storeName||"Store ledger";
+  document.querySelector("h1").textContent=nm;document.title=nm;
+  $("email").textContent=user.email+(readOnly?" (staff, view only)":"");
+  document.querySelector('#nav button[data-t="activity"]').hidden=!feat("activity");
+  if(tab==="activity"&&!feat("activity"))tab="dash";
+  var pn=!feat("payNow");$("paynow").hidden=pn;$("dpay").hidden=pn;
+  var nb=!feat("bills");$("tbill").parentNode.hidden=nb;$("tbill").parentNode.previousElementSibling.hidden=nb;$("ebill").parentNode.hidden=nb;
+  $("tform").hidden=readOnly;$("pedit").hidden=readOnly;$("pdel").hidden=readOnly;$("bkopen").hidden=readOnly;$("paysetup").hidden=readOnly;
+}
+
+// ---- who is signed in: owner or staff ----
+function resolveRole(){
+  var em=String(user.email||"").toLowerCase();
+  return sb.from("staff").select("owner_id,name").eq("email",em).neq("owner_id",user.id).then(function(r){
+    if(r.error){if(isNet(r.error))throw r.error;return{role:"owner"}}
+    var d=r.data||[];return d.length?{role:"staff",owner:d[0].owner_id}:{role:"owner"};
+  });
+}
+function resetLocal(){
+  D={parties:[],txns:[],products:[]};Q=[];P=[];safety=null;photoT={};localUrls={};SET=defSet();settingsDirty=false;
+  kvDel(key("safety"));
+}
+function applyRole(ri){
+  var nr=ri.role,no=nr==="staff"?ri.owner:user.id;
+  if(roleKnown&&(nr!==role||no!==ownerId))resetLocal();
+  role=nr;ownerId=no;readOnly=role==="staff";roleKnown=true;
+}
+function initRole(){
+  if(roleKnown||navigator.onLine===false)return;
+  return resolveRole().then(applyRole,function(){});
+}
+
+// ---- shared settings ----
+function pushSettings(){
+  if(readOnly||!settingsDirty)return Promise.resolve();
+  return sb.from("store_settings").upsert({owner_id:user.id,settings:SET,updated_at:new Date().toISOString()},{onConflict:"owner_id"}).then(function(r){
+    if(r.error){if(isNet(r.error))throw r.error;settingsErr=r.error.message;return}
+    settingsDirty=false;settingsErr="";
+  });
+}
+function pullSettings(){
+  return sb.from("store_settings").select("settings").eq("owner_id",ownerId).then(function(r){
+    if(r.error){if(isNet(r.error))throw r.error;return}
+    var row=(r.data||[])[0];
+    if(row&&!settingsDirty){SET=mergeSet(row.settings);settingsErr=""}
+    loadPayCfg();applySettings();
+  });
+}
+
+// ---- Settings window ----
+function copyText(t){
+  function fb(){var a=document.createElement("textarea");a.value=t;a.style.position="fixed";a.style.opacity="0";document.body.appendChild(a);a.select();var ok=false;try{ok=document.execCommand("copy")}catch(e){}a.remove();return ok}
+  if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(t).then(function(){return true},function(){return fb()});
+  return Promise.resolve(fb());
+}
+function loadStaff(){
+  var L=$("stafflist");L.textContent="Loading...";
+  sb.from("staff").select("*").eq("owner_id",user.id).order("created_at").then(function(r){
+    L.textContent="";
+    if(r.error){L.appendChild(el("div","sub",isNet(r.error)?"Connect to the internet to manage staff.":"Staff setup is not finished. Tap Copy setup SQL below, run it in Supabase, then reopen Settings."));return}
+    var d=r.data||[];if(!d.length){L.appendChild(el("div","sub","No staff added yet."));return}
+    d.forEach(function(x){
+      var row=el("div","it"),l=el("div");l.appendChild(el("div","t",x.name||x.email));if(x.name)l.appendChild(el("div","m",x.email));row.appendChild(l);
+      var b=el("button","btn s d","Remove");b.type="button";
+      b.onclick=function(){if(confirm("Remove "+x.email+"? They lose access as soon as their phone next connects to the internet."))sb.from("staff").delete().eq("id",x.id).then(loadStaff)};
+      row.appendChild(b);L.appendChild(row);
+    });
+  });
+}
+function openSettings(){
+  $("setwho").textContent=user.email+(readOnly?" \u00b7 Staff (view only)":" \u00b7 Owner");
+  $("sname").value=SET.storeName||"";$("scur").value=SET.currency||"Rs";
+  $("sname").disabled=readOnly;$("scur").disabled=readOnly;
+  $("setfeat").hidden=readOnly;$("setstaff").hidden=readOnly;$("setsave").hidden=readOnly;
+  var fl=$("featlist");fl.textContent="";
+  FEATS.forEach(function(x){
+    var lb=el("label");lb.style.cssText="display:flex;gap:10px;align-items:center;margin:8px 0";
+    var c=document.createElement("input");c.type="checkbox";c.checked=feat(x[0]);c.dataset.k=x[0];c.style.width="auto";
+    lb.appendChild(c);lb.appendChild(el("span",null,x[1]));fl.appendChild(lb);
+  });
+  $("datefmt").value=dstyle;$("bkdays").value=String(bkDays());
+  ["pwold","pwnew","pwnew2"].forEach(function(i){$(i).value=""});
+  $("pwmsg").textContent="";$("stmsg").textContent="";$("sqlmsg").textContent="";
+  if(!readOnly)loadStaff();
+  $("setdlg").showModal();
+}
+$("setopen").onclick=openSettings;
+$("setclose").onclick=function(){$("setdlg").close()};
+$("bkdays").onchange=function(){try{localStorage.setItem("sl_bkdays",this.value)}catch(e){}renderSync()};
+$("setsave").onclick=function(){
+  if(!readOnly){
+    SET.storeName=$("sname").value.trim().slice(0,60);SET.currency=($("scur").value.trim()||"Rs").slice(0,6);
+    document.querySelectorAll("#featlist input").forEach(function(c){SET.features[c.dataset.k]=c.checked});
+    settingsDirty=true;persist();applySettings();render();kick();
+  }
+  $("setdlg").close();
+};
+$("sqlcopy").onclick=function(){copyText(SETUP_SQL).then(function(ok){$("sqlmsg").textContent=ok?"Copied. Now open Supabase, go to SQL Editor, paste, and tap Run.":"Could not copy on this phone. Ask for the setup SQL file."})};
+$("stadd").onclick=function(){
+  var em=$("stemail").value.trim().toLowerCase(),nm=$("stname").value.trim(),m=$("stmsg");m.style.color="var(--bad)";
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){m.textContent="Enter a valid email address.";return}
+  if(em===String(user.email).toLowerCase()){m.textContent="That is your own email.";return}
+  sb.from("staff").insert({owner_id:user.id,email:em,name:nm||null}).then(function(r){
+    if(r.error){m.textContent=/duplicate|23505/.test((r.error.code||"")+(r.error.message||""))?"That email is already added.":isNet(r.error)?"Connect to the internet first.":"Could not add. Run the setup SQL first (tap Copy setup SQL). "+r.error.message;return}
+    $("stemail").value="";$("stname").value="";m.style.color="var(--accent)";
+    m.textContent="Added. Ask them to tap Create account on the sign-in screen with this email, confirm their email, then sign in.";loadStaff();
+  });
+};
+$("pwsave").onclick=function(){
+  var o=$("pwold").value,n=$("pwnew").value,n2=$("pwnew2").value,m=$("pwmsg"),btn=this;m.style.color="var(--bad)";
+  if(!o){m.textContent="Enter your current password.";return}
+  if(n.length<6){m.textContent="The new password needs 6 or more characters.";return}
+  if(n!==n2){m.textContent="The two new passwords do not match.";return}
+  if(n===o){m.textContent="The new password is the same as the current one.";return}
+  if(navigator.onLine===false){m.textContent="Connect to the internet to change your password.";return}
+  m.style.color="var(--mute)";m.textContent="Checking...";btn.disabled=true;
+  sb.auth.signInWithPassword({email:user.email,password:o}).then(function(r){
+    if(r.error)throw new Error(/invalid login/i.test(r.error.message||"")?"The current password is wrong.":r.error.message);
+    return sb.auth.updateUser({password:n});
+  }).then(function(r){
+    if(r.error)throw r.error;
+    ["pwold","pwnew","pwnew2"].forEach(function(i){$(i).value=""});m.style.color="var(--accent)";m.textContent="Password changed. Use the new password next time you sign in.";
+  }).catch(function(e){m.style.color="var(--bad)";m.textContent=(e&&e.message)||"Could not change the password."}).then(function(){btn.disabled=false});
+};
+var SETUP_SQL="-- Store ledger: one-time database setup\n-- Adds: nickname column, cash purchases, staff (view-only) accounts and shared settings.\n-- Safe to run more than once. Paste all of it in Supabase > SQL Editor and tap Run.\n\n-- 1. Nickname column for customers\nalter table public.parties add column if not exists nickname text;\n\n-- 2. Allow \"cash\" entries (cash purchases from suppliers)\nalter table public.txns drop constraint if exists txns_type_check;\n\n-- 3. Staff list (one row per staff email)\ncreate table if not exists public.staff (\n  id uuid primary key default gen_random_uuid(),\n  owner_id uuid not null references auth.users(id) on delete cascade,\n  email text not null,\n  name text,\n  created_at timestamptz not null default now(),\n  unique (owner_id, email)\n);\nalter table public.staff enable row level security;\n\ncreate or replace function public.is_staff_of(owner text)\nreturns boolean\nlanguage sql\nsecurity definer\nset search_path = public\nstable\nas $$\n  select exists (\n    select 1 from public.staff s\n    where s.owner_id::text = owner\n      and lower(s.email) = lower(coalesce(auth.jwt() ->> 'email', ''))\n  );\n$$;\nrevoke all on function public.is_staff_of(text) from public;\ngrant execute on function public.is_staff_of(text) to authenticated;\n\ndrop policy if exists \"owner manages staff\" on public.staff;\ncreate policy \"owner manages staff\" on public.staff\n  for all to authenticated\n  using (auth.uid() = owner_id) with check (auth.uid() = owner_id);\n\ndrop policy if exists \"staff sees own row\" on public.staff;\ncreate policy \"staff sees own row\" on public.staff\n  for select to authenticated\n  using (lower(email) = lower(coalesce(auth.jwt() ->> 'email', '')));\n\n-- 4. Shared settings (store name, currency, feature switches)\ncreate table if not exists public.store_settings (\n  owner_id uuid primary key references auth.users(id) on delete cascade,\n  settings jsonb not null default '{}'::jsonb,\n  updated_at timestamptz not null default now()\n);\nalter table public.store_settings enable row level security;\n\ndrop policy if exists \"owner manages settings\" on public.store_settings;\ncreate policy \"owner manages settings\" on public.store_settings\n  for all to authenticated\n  using (auth.uid() = owner_id) with check (auth.uid() = owner_id);\n\ndrop policy if exists \"staff read settings\" on public.store_settings;\ncreate policy \"staff read settings\" on public.store_settings\n  for select to authenticated\n  using (public.is_staff_of(owner_id::text));\n\n-- 5. Staff can READ the owner's customers, suppliers and entries (never change them)\ndrop policy if exists \"staff read parties\" on public.parties;\ncreate policy \"staff read parties\" on public.parties\n  for select to authenticated\n  using (public.is_staff_of(user_id::text));\n\ndrop policy if exists \"staff read txns\" on public.txns;\ncreate policy \"staff read txns\" on public.txns\n  for select to authenticated\n  using (public.is_staff_of(user_id::text));\n\n-- 6. Staff can open bill photos and PDFs (read only)\ndrop policy if exists \"staff read bills\" on storage.objects;\ncreate policy \"staff read bills\" on storage.objects\n  for select to authenticated\n  using (bucket_id = 'bills' and public.is_staff_of((storage.foldername(name))[1]));\n";
 window.addEventListener("online",function(){netOK=true;kick()});
 window.addEventListener("offline",function(){netOK=false;if(user)renderSync()});
 document.addEventListener("visibilitychange",function(){if(!document.hidden&&user)kick()});
 setInterval(function(){if(user&&!syncing&&(Q.length||!netOK))kick()},45000);
 $("ssync").onclick=function(){sync()};
-function bal(pid){return D.txns.reduce(function(a,t){return t.party_id===pid?a+(t.type==="bill"?t.amount:-t.amount):a},0)}
+function bal(pid){return D.txns.reduce(function(a,t){return t.party_id===pid?a+tSign(t)*t.amount:a},0)}
 function ofKind(k){return D.parties.filter(function(p){return p.kind===k})}
 function due(k){return ofKind(k).reduce(function(a,p){var b=bal(p.id);return a+(b>0?b:0)},0)}
 function days(d){return d?Math.round((new Date(d+"T00:00")-new Date(today()+"T00:00"))/864e5):null}
@@ -705,9 +906,9 @@ function renderAging(){
   ofKind("customer").forEach(function(p){var b=bal(p.id);if(b<=0)return;
     var lp=lastDate(p.id,"pay"),ref=lp||firstDate(p.id);if(!ref)return;var n=since(ref);
     cust.push({p:p,d:n,b:money(b),c:"bad",m:lp?"Last payment "+fmt(lp)+" ("+ago(n)+")":"No payment yet, first credit "+ago(n)})});
-  ofKind("supplier").forEach(function(p){var b=bal(p.id),lb=lastDate(p.id,"bill"),ref=lb||(p.created_at||"").slice(0,10);if(!ref)return;var n=since(ref);
+  ofKind("supplier").forEach(function(p){var b=bal(p.id),lb=lastBuy(p.id),ref=lb||(p.created_at||"").slice(0,10);if(!ref)return;var n=since(ref);
     sup.push({p:p,d:n,b:b>0?"You owe "+money(b):money(0),c:b>0?"bad":"ok",m:lb?"Last purchase "+fmt(lb)+" ("+ago(n)+")":"No purchase recorded, account added "+ago(n)})});
-  var A=$("aging");A.textContent="";
+  var A=$("aging");A.textContent="";if(!feat("aging"))return;
   A.appendChild(agingBox("Customers who have not paid","Customers with a balance and no payment for 30 days or more.",cust));
   A.appendChild(agingBox("Suppliers you have not bought from","Suppliers with no purchase bill for 30 days or more.",sup));
 }
@@ -717,8 +918,9 @@ function renderDash(){
   [["You owe suppliers",money(due("supplier")),"supplier"],["Customers owe you",money(due("customer")),"customer"]].forEach(function(d){
     var b=el("button","card");b.type="button";b.appendChild(el("span","sub",d[0]));b.appendChild(el("span","big",d[1]));b.onclick=function(){go(d[2])};c.appendChild(b)});
   var L=$("lists");L.textContent="";
-  L.appendChild(box("Biggest dues to suppliers",top("supplier"),"No supplier dues."));
-  L.appendChild(box("Biggest dues from customers",top("customer"),"No customer dues."));
+  if(feat("lists")){L.appendChild(box("Biggest dues to suppliers",top("supplier"),"No supplier dues."));
+  L.appendChild(box("Biggest dues from customers",top("customer"),"No customer dues."))}
+  renderToday();
   renderRecent();
   renderAging();
 }
@@ -734,9 +936,9 @@ function activities(){
 function actItem(a,withDay){
   var p=a.p,t=a.t,sup=p.kind==="supplier",lbl,det="",amt="",cls="";
   if(t){
-    lbl=t.type==="bill"?(sup?"Purchase bill":"Sale on credit"):(sup?"Payment made":"Payment received");
+    lbl=txLabel(t,sup);
     det=[t.ref&&("Bill "+t.ref),t.note].filter(Boolean).join(" \u00b7 ");
-    amt=(t.type==="bill"?"+":"-")+money(t.amount);cls=t.type==="bill"?"bad":"";
+    amt=t.type==="cash"?money(t.amount):(t.type==="bill"?"+":"-")+money(t.amount);cls=t.type==="bill"?"bad":"";
   }else lbl=sup?"Supplier added":"Customer added";
   var m=[lbl,withDay?dayLabel(a.date):"",det].filter(Boolean).join(" \u00b7 ");
   return{a:p.name,p:p,m:m,b:amt,c:cls,f:function(){go(p.kind,p.id)}};
@@ -752,7 +954,7 @@ function renderActivity(){
   });
 }
 function renderRecent(){
-  var R=$("recent");R.textContent="";
+  var R=$("recent");R.textContent="";if(!feat("recent"))return;
   var b=box("Recent activity",activities().slice(0,8).map(function(a){return actItem(a,true)}),"No activity yet.");
   var more=el("button","btn s","View all activity");more.type="button";more.style.marginTop="10px";more.onclick=function(){go("activity")};
   if(activities().length)b.appendChild(more);
@@ -765,40 +967,40 @@ function renderParty(){
   var all_=ofKind(tab),q=$("psearch").value.trim().toLowerCase(),ps=all_.filter(function(p){return!q||(p.name+" "+(p.nickname||"")+" "+(p.phone||"")+" "+(p.address||"")).toLowerCase().indexOf(q)>-1});
   if(!ps.length)L.appendChild(el("div","empty",all_.length?"No accounts match your search.":"No accounts yet. Tap the + button to add one."));
   ps.forEach(function(p){var b=bal(p.id),r=el("div","it click"+(p.id===sel?" sel":"")),l=el("div","who"),tx=el("div");
-    tx.appendChild(el("div","t",p.name));var sm=[p.nickname&&("\u201c"+p.nickname+"\u201d"),p.phone].filter(Boolean).join(" \u00b7 ");if(sm)tx.appendChild(el("div","m",sm));l.appendChild(av(p));l.appendChild(tx);r.appendChild(l);
+    tx.appendChild(el("div","t",p.name));var sm=[feat("nickname")&&p.nickname&&("\u201c"+p.nickname+"\u201d"),p.phone].filter(Boolean).join(" \u00b7 ");if(sm)tx.appendChild(el("div","m",sm));l.appendChild(av(p));l.appendChild(tx);r.appendChild(l);
     r.appendChild(el("div","r "+(b>0?"bad":"ok"),money(Math.abs(b))+(b<0?" advance":"")));
     r.onclick=function(){sel=p.id;$("tsearch").value="";resetDate();render();toTop()};L.appendChild(r)});
   var p=all_.filter(function(x){return x.id===sel})[0];
-  var mob=isMob();$("plistpanel").hidden=mob&&!!p;$("fab").hidden=mob&&!!p;
+  var mob=isMob();$("plistpanel").hidden=mob&&!!p;$("fab").hidden=readOnly||(mob&&!!p);
   $("pdetail").hidden=!p;if(!p)return;
   var b=bal(p.id);
-  $("dname").textContent=p.name;$("dnick").textContent=p.nickname?"Nickname: "+p.nickname:"";$("daddr").textContent=[p.phone,p.address].filter(Boolean).join(" · ");$("dav").textContent="";var bigav=av(p,true);
+  $("dname").textContent=p.name;$("dnick").textContent=feat("nickname")&&p.nickname?"Nickname: "+p.nickname:"";$("daddr").textContent=[p.phone,p.address].filter(Boolean).join(" · ");$("dav").textContent="";var bigav=av(p,true);
   if(p.photo_path&&urls[p.photo_path]){bigav.style.cursor="pointer";bigav.tabIndex=0;bigav.setAttribute("role","button");bigav.setAttribute("aria-label","View photo");bigav.onclick=function(){showPhoto(p)};bigav.onkeydown=function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();showPhoto(p)}}}
   $("dav").appendChild(bigav);
   $("dbal").textContent=money(Math.abs(b));
   $("dbal").className="big "+(b>0?"bad":"");
   $("dsub").textContent=b===0?"No balance pending.":sup?(b>0?"You owe this supplier":"You have paid this supplier in advance"):(b>0?"This customer owes you":"This customer has paid you in advance");
   var tt=$("ttype"),kv=tt.value;tt.textContent="";
-  [["bill",sup?"Purchase bill (on credit)":"Sale on credit"],["pay",sup?"Payment made":"Payment received"]].forEach(function(x){var o=el("option",null,x[1]);o.value=x[0];tt.appendChild(o)});tt.value=kv||"bill";
+  typeOpts(sup).forEach(function(x){var o=el("option",null,x[1]);o.value=x[0];tt.appendChild(o)});tt.value=kv||"bill";
   var rows=D.txns.filter(function(t){return t.party_id===p.id}).sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:(a.created_at<b.created_at?-1:1)});
-  var run_=0;rows.forEach(function(t){run_+=t.type==="bill"?t.amount:-t.amount;t.run=run_});
+  var run_=0;rows.forEach(function(t){run_+=tSign(t)*t.amount;t.run=run_});
   var T=$("tlist");T.textContent="";
   var tq=$("tsearch").value.trim().toLowerCase(),shown=rows.filter(function(t){return!tq||((t.ref||"")+" "+(t.note||"")).toLowerCase().indexOf(tq)>-1});
   if(!shown.length)T.appendChild(el("div","empty",rows.length?"No entries match your search.":"No entries yet."));
   shown.slice().reverse().forEach(function(t){
     var it=el("div","it"),l=el("div");
-    l.appendChild(el("div","t",(t.type==="bill"?(sup?"Purchase bill":"Sale on credit"):(sup?"Payment made":"Payment received"))+(t.ref?" · "+t.ref:"")));
+    l.appendChild(el("div","t",txLabel(t,sup)+(t.ref?" · "+t.ref:"")));
     l.appendChild(el("div","m",fmt(t.date)+(t.note?" · "+t.note:"")));
-    it.appendChild(l);var r=el("div","r");r.appendChild(el("div",t.type==="bill"?"bad":"",(t.type==="bill"?"+":"-")+money(t.amount)));r.appendChild(el("div","m","Balance "+money(t.run)));it.appendChild(r);
-    var a=el("div","acts"),eb=el("button","btn s","Edit");eb.type="button";eb.onclick=function(){openEdit(t,sup)};a.appendChild(eb);
+    it.appendChild(l);var r=el("div","r");r.appendChild(el("div",t.type==="bill"?"bad":"",t.type==="cash"?money(t.amount):(t.type==="bill"?"+":"-")+money(t.amount)));r.appendChild(el("div","m","Balance "+money(t.run)));it.appendChild(r);
+    var a=el("div","acts"),eb=el("button","btn s","Edit");eb.type="button";eb.onclick=function(){openEdit(t,sup)};if(!readOnly)a.appendChild(eb);
     if(t.bill_path){var vb=el("button","btn s","View bill");vb.type="button";vb.onclick=function(){showBill(t)};a.appendChild(vb)}
     var d=el("button","btn s d","Delete");d.type="button";d.onclick=function(){if(confirm("Delete this entry?"))delTxn(t)};
-    a.appendChild(d);it.appendChild(a);T.appendChild(it);
+    if(!readOnly)a.appendChild(d);it.appendChild(a);T.appendChild(it);
   });
 }
 function render(){
-  if(!user)return;renderSync();
-  $("fab").hidden=false;$("plistpanel").hidden=false;
+  if(!user)return;applySettings();renderSync();
+  $("fab").hidden=readOnly;$("plistpanel").hidden=false;
   document.querySelectorAll("#nav button[data-t]").forEach(function(b){b.className=b.dataset.t===tab?"on":""});
   $("v-dash").hidden=tab!=="dash";$("v-activity").hidden=tab!=="activity";$("v-party").hidden=tab!=="supplier"&&tab!=="customer";
   if(tab==="dash")renderDash();else if(tab==="activity")renderActivity();else renderParty();
@@ -849,7 +1051,7 @@ function showPhoto(p){
 }
 $("dclose").onclick=function(){$("dlg").close()};
 var addKind="customer",editId=null,editT=null;
-function openAdd(k,p){addKind=k;editId=p?p.id:null;$("atitle").textContent=(p?"Edit ":"Add ")+(k==="supplier"?"supplier":"customer");$("pname").value=p?p.name:"";$("pnick").value=p&&p.nickname||"";$("pnick").hidden=k==="supplier";$("pphone").value=p&&p.phone||"";$("paddr").value=p&&p.address||"";$("pphoto").value="";$("phint").textContent=p?"Choose a new photo only to replace the current one":"Photo (optional, any size, shrunk automatically)";$("aerr").textContent="";$("adlg").showModal();$("pname").focus()}
+function openAdd(k,p){addKind=k;editId=p?p.id:null;$("atitle").textContent=(p?"Edit ":"Add ")+(k==="supplier"?"supplier":"customer");$("pname").value=p?p.name:"";$("pnick").value=p&&p.nickname||"";$("pnick").hidden=k==="supplier"||!feat("nickname");$("pphone").value=p&&p.phone||"";$("paddr").value=p&&p.address||"";$("pphoto").value="";$("phint").textContent=p?"Choose a new photo only to replace the current one":"Photo (optional, any size, shrunk automatically)";$("aerr").textContent="";$("adlg").showModal();$("pname").focus()}
 $("fabbtn").onclick=function(){var m=$("fabmenu");m.hidden=!m.hidden;this.setAttribute("aria-expanded",String(!m.hidden))};
 $("fabmenu").onclick=function(e){var k=e.target.dataset&&e.target.dataset.k;if(k){this.hidden=true;$("fabbtn").setAttribute("aria-expanded","false");openAdd(k)}};
 $("acancel").onclick=function(){$("adlg").close()};
@@ -869,7 +1071,7 @@ $("asave").onclick=function(){
 $("pedit").onclick=function(){var p=D.parties.filter(function(x){return x.id===sel})[0];if(p)openAdd(p.kind,p)};
 function openEdit(t,sup){
   editT=t;var e=$("etype");e.textContent="";
-  [["bill",sup?"Purchase bill (on credit)":"Sale on credit"],["pay",sup?"Payment made":"Payment received"]].forEach(function(x){var o=el("option",null,x[1]);o.value=x[0];e.appendChild(o)});
+  typeOpts(sup,t.type).forEach(function(x){var o=el("option",null,x[1]);o.value=x[0];e.appendChild(o)});
   e.value=t.type;$("eamt").value=t.amount;$("edate").value=t.date;$("eref").value=t.ref||"";$("enote").value=t.note||"";$("ebill").value="";$("eerr").textContent="";$("edlg").showModal();
 }
 $("ecancel").onclick=function(){$("edlg").close()};
@@ -935,14 +1137,14 @@ function payRender(){
 }
 function paySync(){var m=$("qmode").value;$("qemvbox").hidden=m!=="emv";$("qupibox").hidden=m!=="upi";$("paynotebox").hidden=m!=="upi"}
 function loadPayCfg(){
-  var c=null;try{c=(user&&user.user_metadata&&user.user_metadata.pay)||JSON.parse(localStorage.getItem("pay_cfg")||"null")}catch(e){}
+  var c=null;try{c=(readOnly&&SET&&SET.pay)||(user&&user.user_metadata&&user.user_metadata.pay)||JSON.parse(localStorage.getItem("pay_cfg")||"null")||(SET&&SET.pay)}catch(e){}
   c=c||{};$("qmode").value=c.mode||"emv";$("qemv").value=c.emv||"";$("qpa").value=c.pa||"";$("qpn").value=c.pn||"";$("qcur").value=c.cur||"NPR";paySync();
 }
 function openPay(p){
   payCtx=p||null;var b=p?bal(p.id):0;
   $("payamt").value=b>0?b.toFixed(2):"";
   $("paywho").hidden=!p;$("paywho").textContent=p?"Customer: "+p.name:"";
-  $("payrec").hidden=!(p&&p.kind==="customer");
+  $("payrec").hidden=!(p&&p.kind==="customer")||readOnly;
   $("paysetup").open=false;$("qmsg").textContent="";
   $("paydlg").showModal();payRender();
   if(!$("payamt").value)$("payamt").focus();
@@ -955,6 +1157,7 @@ $("qmode").addEventListener("change",function(){paySync();payRender()});
 $("qsave").onclick=function(){
   var c={mode:$("qmode").value,emv:$("qemv").value.trim(),pa:$("qpa").value.trim(),pn:$("qpn").value.trim(),cur:$("qcur").value.trim()||"NPR"};
   try{localStorage.setItem("pay_cfg",JSON.stringify(c))}catch(e){}
+  if(!readOnly){SET.pay=c;settingsDirty=true;persist();kick()}
   $("qmsg").textContent="Saving...";
   sb.auth.updateUser({data:{pay:c}}).then(function(r){$("qmsg").textContent=r.error?"Saved on this phone only.":"Saved."}).catch(function(){$("qmsg").textContent="Saved on this phone only."});
 };
@@ -978,9 +1181,9 @@ function setUser(sess){
     try{localStorage.setItem("sl_user",JSON.stringify({id:nu.id,email:nu.email,meta:nu.user_metadata||{}}));cachedUser=JSON.parse(localStorage.getItem("sl_user"))}catch(e){}
     loadPayCfg();resetDate();
     ready=false;
-    openState().then(loadSafety).then(function(){ready=true;render();kick()});
+    openState().then(loadSafety).then(initRole).then(function(){ready=true;loadPayCfg();render();kick()});
     try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
-  }else{ready=false;D={parties:[],txns:[],products:[]};Q=[];P=[];localUrls={};tab="dash";sel=null}
+  }else{ready=false;D={parties:[],txns:[],products:[]};Q=[];P=[];localUrls={};tab="dash";sel=null;role="owner";ownerId=null;readOnly=false;roleKnown=false;SET=defSet();document.querySelector("h1").textContent="Store ledger";document.title="Store ledger"}
 }
 function creds(){return{email:$("aem").value.trim(),password:$("apw").value}}
 $("signin").onclick=function(){authMsg("");sb.auth.signInWithPassword(creds()).then(function(r){if(r.error)authMsg(r.error.message)})};
