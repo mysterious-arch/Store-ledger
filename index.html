@@ -117,6 +117,9 @@ input,select{min-height:44px}.cards{grid-template-columns:repeat(2,1fr)}.card .b
 #chat{max-width:520px}#chat[open]{display:flex;flex-direction:column;height:88vh;height:88dvh}#chlog{flex:1;min-height:0;overflow-y:auto}.msg{white-space:pre-line;border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:8px 0}.msg.me{background:var(--accent);color:var(--accent-ink);margin-left:20%}#chips{display:flex;gap:6px;overflow-x:auto;flex:none;padding:6px 0}#chips .btn{white-space:nowrap}#chrow{display:flex;gap:8px}
 .tag{display:inline-block;font-size:.74rem;font-weight:600;border-radius:999px;padding:2px 8px;margin-top:3px;border:1px solid currentColor}.b0{color:#15803d}.b1{color:#a16207}.b2{color:#c2410c}.b3{color:#dc2626}.b4{color:#fff;background:#b91c1c;border-color:#b91c1c}
 .scroll{overflow-x:auto}.scroll .tb{table-layout:auto;min-width:640px;white-space:nowrap}#crsms{display:inline-block;margin-bottom:12px;text-decoration:none}.flt label input{min-height:0;width:auto}
+body.staff #nav,body.staff #bkopen,body.staff #bkhint,body.staff #autobk,body.staff #pendbox,body.staff #fab,body.staff section[id^="v-"]:not(#v-staff){display:none!important}
+#v-staff{font-size:1.1rem}#v-staff input{width:100%;font-size:1.15rem;min-height:52px}#v-staff .btn{min-height:52px;font-size:1.05rem;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.srow{display:flex;gap:8px;margin:10px 0}.srow>*{flex:1}.sbig{font-size:2rem;font-weight:700}.stm{width:100%;border-collapse:collapse;font-size:.95rem}.stm th,.stm td{padding:10px 3px;text-align:right;border-bottom:1px solid var(--line);vertical-align:top}.stm th:first-child,.stm td:first-child{text-align:left}
 </style>
 </head>
 <body>
@@ -140,7 +143,7 @@ input,select{min-height:44px}.cards{grid-template-columns:repeat(2,1fr)}.card .b
   <div id="bkhint"></div>
   <div id="autobk"></div>
   <div id="pendbox"></div>
-  <nav id="nav"><button data-t="dash">Dashboard</button><button data-t="analytics">Analytics</button><button data-t="activity">Activity</button><button data-t="supplier">Suppliers</button><button data-t="customer">Customers</button><button data-t="stock">Stock</button><button data-t="exp">Expenses</button><button data-t="req">Recommended</button><button class="paynow" id="ask" type="button">Assistant</button></nav>
+  <nav id="nav"><button data-t="dash">Dashboard</button><button data-t="analytics">Analytics</button><button data-t="activity">Activity</button><button data-t="supplier">Suppliers</button><button data-t="customer">Customers</button><button data-t="stock">Stock</button><button data-t="exp">Expenses</button><button data-t="req">Recommended</button></nav>
 
     <section id="v-dash">
       <div id="todaybox"></div>
@@ -193,6 +196,7 @@ input,select{min-height:44px}.cards{grid-template-columns:repeat(2,1fr)}.card .b
       </div>
     </section>
 
+    <section id="v-staff" hidden></section>
     <section id="v-party" hidden>
       <div class="two">
         <div class="panel" id="plistpanel">
@@ -221,7 +225,7 @@ input,select{min-height:44px}.cards{grid-template-columns:repeat(2,1fr)}.card .b
       </div>
     </section>
     <div id="fab">
-      <div id="fabmenu" hidden><button class="btn" type="button" data-k="customer">Add customer</button><button class="btn" type="button" data-k="supplier">Add supplier</button><button class="btn" id="paynow" type="button">Pay now</button></div>
+      <div id="fabmenu" hidden><button class="btn" type="button" data-k="customer">Add customer</button><button class="btn" type="button" data-k="supplier">Add supplier</button><button class="btn" id="paynow" type="button">Pay now</button><button class="btn" id="ask" type="button">Assistant</button></div>
       <button id="fabbtn" type="button" aria-label="Add or pay" aria-expanded="false">+</button>
     </div>
   </div>
@@ -1489,6 +1493,8 @@ function renderParty(){
 }
 function render(){
   if(!user)return;applySettings();renderSync();
+  document.body.classList.toggle("staff",!!readOnly);$("v-staff").hidden=!readOnly;
+  if(readOnly){UC={};renderStaff();return}
   $("fab").hidden=false;$("plistpanel").hidden=false;
   document.querySelectorAll("#nav button[data-t]").forEach(function(b){b.className=b.dataset.t===tab?"on":""});
   UC={};$("v-dash").hidden=tab!=="dash";$("v-analytics").hidden=tab!=="analytics";$("v-activity").hidden=tab!=="activity";$("v-stock").hidden=tab!=="stock";$("v-exp").hidden=tab!=="exp";$("v-req").hidden=tab!=="req";$("v-party").hidden=tab!=="supplier"&&tab!=="customer";
@@ -1826,7 +1832,7 @@ function writeBackup(dir){
   });
 }
 function autoBk(force){
-  if(bkBusy||!user||!ready||!bkCount(bkData()))return;
+  if(bkBusy||readOnly||!user||!ready||!bkCount(bkData()))return;
   var done=false;try{done=localStorage.getItem("sl_autobk")===today()}catch(e){}
   if(done&&!force){$("bkauto").textContent="Backup already saved today.";return}
   if(!window.showDirectoryPicker){bkNote("This browser cannot save to a folder by itself.","Download today's backup",function(){saveFile("daily-ledger-"+today()+".json",JSON.stringify(bkData()),"application/json",true);try{localStorage.setItem("sl_autobk",today())}catch(e){}bkNote("Backup downloaded today.")});return}
@@ -1894,7 +1900,7 @@ function answer(text){
 function say2(t,me){var m=el("div","msg"+(me?" me":""),t);$("chlog").appendChild(m);m.scrollIntoView({block:me?"end":"start"})}
 function ask(t){t=t.trim();if(!t)return;say2(t,true);say2(answer(t));$("chin").value=""}
 ["How to grow my business","Today","This month","Who owes me","Late payments","What I owe suppliers","Profit margin"].forEach(function(c){var b=el("button","btn s",c);b.type="button";b.onclick=function(){ask(c)};$("chips").appendChild(b)});
-$("ask").onclick=function(){$("chat").showModal();if(!$("chlog").firstChild)say2("Ask me about an item price, a customer, dues, profit, or how to grow your business.")};
+$("ask").onclick=function(){$("fabmenu").hidden=true;$("chat").showModal();if(!$("chlog").firstChild)say2("Ask me about an item price, a customer, dues, profit, or how to grow your business.")};
 $("chsend").onclick=function(){ask($("chin").value)};
 $("chin").onkeydown=function(e){if(e.key==="Enter")ask(this.value)};
 $("chclose").onclick=function(){$("chat").close()};
@@ -2057,6 +2063,48 @@ function renderAn(){
   O.appendChild(el("h2",null,"Top credit customers in this period"));
   var by={};D.txns.forEach(function(x){var p=pOf(x.party_id);if(p&&p.kind==="customer"&&x.type==="bill"&&x.date>=R[0]&&x.date<=R[1])by[p.id]=(by[p.id]||0)+Number(x.amount)});
   Object.keys(by).sort(function(a,b){return by[b]-by[a]}).slice(0,5).forEach(function(id){var p=pOf(id);O.appendChild(itemRow({a:p.name,p:p,b:money(by[id]),f:function(){go("customer",id)}}))});
+}
+
+// ---- Staff screen: customers and their statement only ----
+var stAll=false,stQ="";
+function sbtn(text,fn,on){var b=el("button","btn"+(on?" p":""),text);b.type="button";b.onclick=fn;return b}
+function renderStaff(){
+  var V=$("v-staff");V.textContent="";
+  var p=sel&&pById(sel);
+  if(p&&p.kind==="customer"){statement(V,p);return}
+  var i=inp("search",stQ,"Search name or phone");i.setAttribute("aria-label","Search customer");V.appendChild(i);
+  var row=el("div","srow");V.appendChild(row);
+  row.appendChild(sbtn("To pay \u00b7 \u092c\u093e\u0901\u0915\u0940",function(){stAll=false;renderStaff()},!stAll));
+  row.appendChild(sbtn("All \u00b7 \u0938\u092c\u0948",function(){stAll=true;renderStaff()},stAll));
+  var L=el("div");V.appendChild(L);
+  function list(){
+    L.textContent="";var q=stQ.trim().toLowerCase();
+    var cs=ofKind("customer").filter(function(c){return q?(c.name+" "+(c.nickname||"")+" "+(c.phone||"")).toLowerCase().indexOf(q)>=0:stAll||bal(c.id)>0}).sort(function(a,b){return bal(b.id)-bal(a.id)});
+    if(!cs.length)L.appendChild(el("div","empty","No customer found."));
+    cs.forEach(function(c){var b=bal(c.id);L.appendChild(itemRow({a:c.name,p:c,m:c.phone,b:money(Math.abs(b))+(b<0?" advance":""),c:b>0?"bad":"ok",f:function(){sel=c.id;render();window.scrollTo(0,0)}}))});
+  }
+  i.oninput=function(){stQ=this.value;list()};list();
+}
+function statement(V,p){
+  var b=bal(p.id);
+  V.appendChild(sbtn("\u2190 Back \u00b7 \u092a\u091b\u093e\u0921\u093f",function(){sel=null;render()}));
+  var h=el("div","panel");V.appendChild(h);h.appendChild(el("h2",null,p.name));
+  h.appendChild(el("div",null,b<0?"Advance \u00b7 \u0905\u0917\u094d\u0930\u093f\u092e":"To pay \u00b7 \u0924\u093f\u0930\u094d\u0928 \u092c\u093e\u0901\u0915\u0940"));
+  h.appendChild(el("div","sbig "+(b>0?"bad":"ok"),money(Math.abs(b))));addTag(h,p);
+  if(p.phone){var n=p.phone.replace(/[^\d+]/g,""),row=el("div","srow");h.appendChild(row);
+    [["Call","tel:"+n]].concat(b>0?[["Send reminder","sms:"+n+"?body="+encodeURIComponent("Namaste "+p.name+", your pending amount is "+money(b)+". Thank you. "+(SET.storeName||""))]]:[]).forEach(function(x){var a=el("a","btn",x[0]);a.href=x[1];row.appendChild(a)})}
+  var rows=D.txns.filter(function(t){return t.party_id===p.id}).sort(function(x,y){return x.date<y.date?-1:x.date>y.date?1:(x.created_at<y.created_at?-1:1)}),run=0;
+  if(!rows.length){V.appendChild(el("div","empty","No entries yet."));return}
+  var t=el("table","stm"),head=t.insertRow();
+  ["Date \u00b7 \u092e\u093f\u0924\u093f","Credit \u00b7 \u0909\u0927\u093e\u0930\u094b","Paid \u00b7 \u0924\u093f\u0930\u0947\u0915\u094b","Left \u00b7 \u092c\u093e\u0901\u0915\u0940"].forEach(function(x){head.appendChild(el("th",null,x))});
+  rows.map(function(x){run+=tSign(x)*x.amount;return[x,run]}).reverse().forEach(function(z){
+    var x=z[0],r=t.insertRow(),d=r.insertCell();d.appendChild(el("div",null,fmt(x.date)));
+    var note=[x.ref&&"Bill "+x.ref,x.note].filter(Boolean).join(" \u00b7 ");if(note)d.appendChild(el("div","m",note));
+    if(x.bill_path){var v=el("button","lnk","View bill");v.type="button";v.onclick=function(){showBill(x)};d.appendChild(v)}
+    [["bill","bad"],["pay","ok"]].forEach(function(k){var c=r.insertCell();c.className=k[1];c.textContent=x.type===k[0]?Number(x.amount).toLocaleString("en-IN"):""});
+    r.insertCell().textContent=Number(z[1]).toLocaleString("en-IN");
+  });
+  V.appendChild(t);
 }
 })();
 </script>
