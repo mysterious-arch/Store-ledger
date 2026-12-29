@@ -580,7 +580,7 @@ function renderSync(){
   $("stxt").textContent=t.join(" \u00b7 ");
   $("sdot").className="dot "+((bad.length||P.length||lastErr)?"bad":(n||!on)?"warn":"ok");
   var er="";
-  if(bad.length){var m=bad[0].err;er="Could not upload "+bad.length+(bad.length===1?" change: ":" changes: ")+(/nickname|check constraint|txns_type|schema cache|does not exist|permission denied|stock_purchases|product_requests|expenses/i.test(m)?"the database needs a one-time update (new sections, cash purchases). Open Settings, tap Copy setup SQL, paste it in Supabase SQL Editor and run it.":m)}
+  if(bad.length){var m=bad[0].err;er="Could not upload "+bad.length+(bad.length===1?" change: ":" changes: ")+(/nickname|check constraint|txns_type|schema cache|does not exist|permission denied|stock_purchases|product_requests|expenses/i.test(m)?"the database needs a one-time update (new sections, cash purchases). Open Settings, tap Copy setup SQL, paste it in Supabase SQL Editor and run it. Exact error: "+m:m)}
   else if(lastErr)er="Sync problem: "+lastErr;
   else if(fileNote)er=fileNote;
   else if(settingsErr)er="Settings are saved on this phone only. Open Settings and tap Copy setup SQL to share them with staff and other phones.";
