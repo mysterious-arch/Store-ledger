@@ -143,9 +143,10 @@ body.staff #nav,body.staff #bkopen,body.staff #bkhint,body.staff #autobk,body.st
   <div id="bkhint"></div>
   <div id="autobk"></div>
   <div id="pendbox"></div>
-  <nav id="nav"><button data-t="dash">Dashboard</button><button data-t="analytics">Analytics</button><button data-t="activity">Activity</button><button data-t="supplier">Suppliers</button><button data-t="customer">Customers</button><button data-t="stock">Stock</button><button data-t="exp">Expenses</button><button data-t="req">Recommended</button></nav>
+  <nav id="nav"><button data-t="dash">Dashboard</button><button data-t="cash">Cash out</button><button data-t="analytics">Analytics</button><button data-t="activity">Activity</button><button data-t="supplier">Suppliers</button><button data-t="customer">Customers</button><button data-t="stock">Stock</button><button data-t="exp">Expenses</button><button data-t="req">Recommended</button></nav>
 
     <section id="v-dash">
+      <div id="dashcash"></div>
       <div id="todaybox"></div>
       <div class="cards" id="cards"></div>
       <div id="recent"></div>
@@ -154,6 +155,7 @@ body.staff #nav,body.staff #bkopen,body.staff #bkhint,body.staff #autobk,body.st
     </section>
 
     <section id="v-analytics" hidden><section class="panel"><h2>Analytics</h2><div class="flt" id="anf"></div><div id="anout"></div></section></section>
+    <section id="v-cash" hidden><div id="cashday"></div><section class="panel"><h2>Cash out</h2><div class="sub">Every time money leaves the counter, add it here.</div><div id="codate"></div><div class="flt"><input id="coamt" type="number" inputmode="decimal" placeholder="Amount" aria-label="Amount"><select id="cowhy" aria-label="Reason"></select><input class="w" id="conote" placeholder="Note (optional)" aria-label="Note"><button class="btn p w" type="button" id="coadd">Add cash out</button></div><div id="colist"></div></section></section>
     <section id="v-activity" hidden>
       <div class="panel">
         <h2>Activity</h2>
@@ -725,7 +727,7 @@ function doRestore(plan){
 function tryRestore(d,label){
   var m=$("bkmsg");
   if(!d||!Array.isArray(d.parties)||!Array.isArray(d.txns)){m.textContent="That is not a valid backup.";return false}
-  if(!readOnly){["credit","sales"].forEach(function(k){if(d[k]){SET[k]=Object.assign({},d[k],SET[k]||{});saveSet()}})}
+  if(!readOnly){["credit","sales","cash"].forEach(function(k){if(d[k]){SET[k]=Object.assign({},d[k],SET[k]||{});saveSet()}})}
   var plan=planRestore(d),more=plan.ns.length+plan.ne.length+plan.nr.length;
   if(!plan.np.length&&!plan.nt.length&&!more){m.textContent="Nothing to restore. Everything in "+label+" is already here.";return false}
   var extra=more?", "+plan.ns.length+" stock purchases, "+plan.ne.length+" expenses and "+plan.nr.length+" recommended products":"";
@@ -827,7 +829,7 @@ var FEATS=[["activity","Activity tab"],["today","Today's credit totals (customer
 function defSet(){var f={};FEATS.forEach(function(x){f[x[0]]=true});return{storeName:"",currency:"Rs",features:f,pay:null}}
 function mergeSet(o){
   var d=defSet();if(!o||typeof o!=="object")return d;
-  d.credit=o.credit||{};d.sales=o.sales||{};
+  d.credit=o.credit||{};d.sales=o.sales||{};d.cash=o.cash||{};
   if(typeof o.storeName==="string")d.storeName=o.storeName;
   if(typeof o.currency==="string"&&o.currency)d.currency=o.currency;
   if(o.features&&typeof o.features==="object")Object.keys(d.features).forEach(function(k){if(o.features[k]===false)d.features[k]=false});
@@ -1408,6 +1410,7 @@ function renderDash(){
   L.appendChild(box("Biggest dues from customers",top("customer"),"No customer dues."))}
   if(feat("stock")){var ss=stockStats();[["Total stock cost",money(ss.total)],["Average profit margin",ss.margin],["Expected profit",money(ss.profit)]].forEach(function(d){var b=el("button","card");b.type="button";b.appendChild(el("span","sub",d[0]));b.appendChild(el("span","big",d[1]));b.onclick=function(){go("stock")};c.appendChild(b)})}
   renderToday();
+  dayBox($("dashcash"),today());
   renderUdhar();
   renderRecent();
   renderAging();
@@ -1497,8 +1500,8 @@ function render(){
   if(readOnly){UC={};renderStaff();return}
   $("fab").hidden=false;$("plistpanel").hidden=false;
   document.querySelectorAll("#nav button[data-t]").forEach(function(b){b.className=b.dataset.t===tab?"on":""});
-  UC={};$("v-dash").hidden=tab!=="dash";$("v-analytics").hidden=tab!=="analytics";$("v-activity").hidden=tab!=="activity";$("v-stock").hidden=tab!=="stock";$("v-exp").hidden=tab!=="exp";$("v-req").hidden=tab!=="req";$("v-party").hidden=tab!=="supplier"&&tab!=="customer";
-    if(tab==="dash")renderDash();else if(tab==="activity")renderActivity();else if(tab==="analytics")renderAn();else if(tab==="stock")renderStock();else if(tab==="exp")renderExp();else if(tab==="req")renderReq();else renderParty();
+  UC={};$("v-dash").hidden=tab!=="dash";$("v-analytics").hidden=tab!=="analytics";$("v-cash").hidden=tab!=="cash";$("v-activity").hidden=tab!=="activity";$("v-stock").hidden=tab!=="stock";$("v-exp").hidden=tab!=="exp";$("v-req").hidden=tab!=="req";$("v-party").hidden=tab!=="supplier"&&tab!=="customer";
+    if(tab==="dash")renderDash();else if(tab==="activity")renderActivity();else if(tab==="analytics")renderAn();else if(tab==="cash")renderCash();else if(tab==="stock")renderStock();else if(tab==="exp")renderExp();else if(tab==="req")renderReq();else renderParty();
   autoBk();
 }
 var TARGET=800*1024;
@@ -1789,7 +1792,7 @@ function partyFilter(ps){
 }
 [[AF,function(){renderActivity()}],[PF,function(){renderParty()}]].forEach(function(x){x[0].addEventListener("input",x[1]);x[0].addEventListener("change",x[1])});
 $("stkview").value="i";
-var ICONS={analytics:"M4 20V10M10 20V4M16 20v-7M22 20H2",dash:"M3 11l9-8 9 8v10h-6v-6H9v6H3z",activity:"M3 12h4l3-8 4 16 3-8h4",supplier:"M2 6h11v10H2zM13 10h5l4 4v2h-9zM6 19h.1M18 19h.1",customer:"M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-5 15-5 16 0",stock:"M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10",exp:"M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2zM8 8h8M8 12h8",req:"M12 3l3 6 6 1-4.500 4 1 6-5.500-3-5.500 3 1-6L3 10l6-1z",ask:"M4 4h16v12H9l-5 4zM8 9h8M8 12h5"};
+var ICONS={cash:"M2 6h20v12H2zM12 15a3 3 0 100-6 3 3 0 000 6z",analytics:"M4 20V10M10 20V4M16 20v-7M22 20H2",dash:"M3 11l9-8 9 8v10h-6v-6H9v6H3z",activity:"M3 12h4l3-8 4 16 3-8h4",supplier:"M2 6h11v10H2zM13 10h5l4 4v2h-9zM6 19h.1M18 19h.1",customer:"M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-5 15-5 16 0",stock:"M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10",exp:"M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2zM8 8h8M8 12h8",req:"M12 3l3 6 6 1-4.500 4 1 6-5.500-3-5.500 3 1-6L3 10l6-1z",ask:"M4 4h16v12H9l-5 4zM8 9h8M8 12h5"};
 [].forEach.call(document.querySelectorAll("#nav button"),function(b){b.insertAdjacentHTML("afterbegin",'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+ICONS[b.dataset.t||"ask"]+'"/></svg>')});
 // Phone back button: close a window, then leave an account, then go to the dashboard.
 function deep(){return !!document.querySelector("dialog[open]")||!!sel||tab!=="dash"}
@@ -1809,7 +1812,7 @@ function stockStats(){
 }
 // ---- Daily backup to a folder on the phone ----
 var bkBusy=false,BKRE=/^daily-ledger-\d{4}-\d\d-\d\d\.json$/;
-function bkData(){return{app:"store-ledger",version:1,exported:new Date().toISOString(),account:user.email,parties:allParties(),txns:allTxns(),stock:D.stock,expenses:D.expenses,requests:D.requests,credit:SET.credit||{},sales:SET.sales||{}}}
+function bkData(){return{app:"store-ledger",version:1,exported:new Date().toISOString(),account:user.email,parties:allParties(),txns:allTxns(),stock:D.stock,expenses:D.expenses,requests:D.requests,credit:SET.credit||{},sales:SET.sales||{},cash:SET.cash||{}}}
 function bkCount(d){return["parties","txns","stock","expenses","requests"].reduce(function(a,k){return a+((d[k]||[]).length)},0)}
 function bkNote(text,btn,fn){
   var B=$("autobk");B.textContent="";$("bkauto").textContent=text;if(!btn)return;
@@ -2106,6 +2109,63 @@ function statement(V,p){
   });
   V.appendChild(t);
 }
+
+// ---- Cash out and day close ----
+function dayOf(d){return(SET.cash&&SET.cash[d])||{out:[]}}
+function editDay(d){SET.cash=SET.cash||{};var o=SET.cash[d]||(SET.cash[d]={out:[]});o.out=o.out||[];return o}
+function prevClose(d){var k=Object.keys(SET.cash||{}).filter(function(x){return x<d&&SET.cash[x].close!=null}).sort().pop();return k?SET.cash[k].close:null}
+function calcDay(d){
+  var o=dayOf(d),out=(o.out||[]).reduce(function(a,x){return a+x.amt},0);
+  var auto=D.txns.reduce(function(a,t){var p=t.date===d&&t.type==="pay"&&pOf(t.party_id);return p&&p.kind==="customer"?a+Number(t.amount):a},0);
+  var open=o.open!=null?o.open:prevClose(d),qr=o.qr||0;
+  var cash=(o.close==null||open==null)?null:r2(o.close+out-open);
+  return{o:o,out:out,open:open,auto:auto,qr:qr,cash:cash,total:cash==null?null:r2(cash+qr-auto)};
+}
+function syncSale(d){
+  var c=calcDay(d);SET.sales=SET.sales||{};
+  if(c.total!=null&&c.total>=0)SET.sales[d]=c.total;else if(dayOf(d).auto)delete SET.sales[d];
+  if(c.total!=null)editDay(d).auto=true;
+}
+function dayBox(host,d){
+  if(host.contains(document.activeElement)&&document.activeElement.tagName==="INPUT"&&host.dataset.d===d)return;
+  host.textContent="";host.dataset.d=d;if(readOnly||!SET)return;
+  var P=el("section","panel");host.appendChild(P);
+  P.appendChild(el("h2",null,d===today()?"Today's cash sales":"Cash sales, "+fmt(d)));
+  var g=el("div","flt"),res=el("div");P.appendChild(g);P.appendChild(res);
+  function show(){
+    var c=calcDay(d);res.textContent="";
+    res.appendChild(el("div","sub","Cash out: "+money(c.out)));
+    if(c.cash==null){res.appendChild(el("div",null,"Enter the opening balance and the money in the counter now."));return}
+    res.appendChild(el("div","big "+(c.cash<0?"bad":"ok"),"Total sales "+money(c.total)));
+    res.appendChild(el("div","sub","Cash received "+money(c.cash)+" + QR received "+money(c.qr)+" \u2212 udhar collected "+money(c.auto)+". Credit sales are not included."));
+    if(c.total<0)res.appendChild(el("div","err","Sales are below zero. Check the balances and entries. This is not saved as sales."));
+  }
+  var c=calcDay(d);
+  [["open","Opening balance",c.o.open,c.open],["close","Counter now / closing",c.o.close,null],["qr","Total QR received today",c.o.qr,0]].forEach(function(f){
+    var lb=el("label","sub",f[1]),i=inp("number",f[2]!=null?f[2]:"",f[3]!=null?String(f[3]):"0");lb.appendChild(i);g.appendChild(lb);
+    i.oninput=function(){var o=editDay(d);if(i.value==="")delete o[f[0]];else o[f[0]]=+i.value;syncSale(d);show()};
+    i.onchange=function(){saveSet()};
+  });
+  show();
+  if(c.total!=null&&c.total>=0&&(SET.sales||{})[d]!==c.total){syncSale(d);saveSet()}
+}
+var CW=$("cowhy");["Supplier payment","Shop expense","Stock purchase","EMI","Savings","Bank deposit","Home use","Staff advance","Other"].forEach(function(x){var o=el("option",null,x);o.value=x;CW.appendChild(o)});
+var COD=$("codate");mkDate(COD);COD.value=today();COD.addEventListener("change",function(){renderCash()});
+function renderCash(){
+  if(!SET)return;var d=COD.value;dayBox($("cashday"),d);
+  var L=$("colist");L.textContent="";var l=dayOf(d).out||[];
+  if(!l.length)L.appendChild(el("div","empty","No cash taken out on this day."));
+  l.slice().reverse().forEach(function(x){
+    var r=el("div","it"),a=el("div");a.appendChild(el("div","t",x.why));if(x.note)a.appendChild(el("div","m",x.note));r.appendChild(a);
+    var b=el("div","r");b.appendChild(el("div",null,money(x.amt)));var del=el("button","btn s d","Delete");del.type="button";
+    del.onclick=function(){if(!confirm("Delete this cash out?"))return;var o=editDay(d);o.out=o.out.filter(function(y){return y.id!==x.id});syncSale(d);saveSet();renderCash()};
+    b.appendChild(del);r.appendChild(b);L.appendChild(r);
+  });
+}
+$("coadd").onclick=function(){
+  var a=parseFloat($("coamt").value),d=COD.value;if(!(a>0)||readOnly){$("coamt").focus();return}
+  editDay(d).out.push({id:uid(),amt:r2(a),why:CW.value,note:$("conote").value.trim()});$("coamt").value=$("conote").value="";syncSale(d);saveSet();renderCash();
+};
 })();
 </script>
 <script>
