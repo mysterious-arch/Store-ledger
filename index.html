@@ -120,6 +120,10 @@ input,select{min-height:44px}.cards{grid-template-columns:repeat(2,1fr)}.card .b
 body.staff #nav,body.staff #bkopen,body.staff #bkhint,body.staff #autobk,body.staff #pendbox,body.staff #fab,body.staff section[id^="v-"]:not(#v-staff){display:none!important}
 #v-staff{font-size:1.1rem}#v-staff input{width:100%;font-size:1.15rem;min-height:52px}#v-staff .btn{min-height:52px;font-size:1.05rem;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 .srow{display:flex;gap:8px;margin:10px 0}.srow>*{flex:1}.sbig{font-size:2rem;font-weight:700}.stm{width:100%;border-collapse:collapse;font-size:.95rem}.stm th,.stm td{padding:10px 3px;text-align:right;border-bottom:1px solid var(--line);vertical-align:top}.stm th:first-child,.stm td:first-child{text-align:left}
+.top:has(~#app:not([hidden])) h1{display:none}.top:has(~#app:not([hidden])){margin:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:0}
+#nav button.inm{display:none!important}.mgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.mgrid .btn{min-height:64px;font-size:1.05rem}
+#gbox{margin:8px 0}#gsearch{width:100%;min-height:48px}#v-dash.searching>:not(#gbox){display:none!important}#unsync .panel{border-color:#c2410c}
+body.staff #unsync .bk{display:none}body:not(.staff) #staffacct{display:none}#v-menu #syncbar{flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -143,9 +147,12 @@ body.staff #nav,body.staff #bkopen,body.staff #bkhint,body.staff #autobk,body.st
   <div id="bkhint"></div>
   <div id="autobk"></div>
   <div id="pendbox"></div>
-  <nav id="nav"><button data-t="dash">Dashboard</button><button data-t="cash">Cash out</button><button data-t="analytics">Analytics</button><button data-t="activity">Activity</button><button data-t="supplier">Suppliers</button><button data-t="customer">Customers</button><button data-t="stock">Stock</button><button data-t="exp">Expenses</button><button data-t="req">Recommended</button></nav>
+  <nav id="nav"><button data-t="dash">Dashboard</button><button data-t="cash">Cash out</button><button data-t="analytics">Analytics</button><button data-t="activity">Activity</button><button data-t="supplier">Suppliers</button><button data-t="customer">Customers</button><button data-t="stock">Stock</button><button data-t="exp">Expenses</button><button data-t="req">Recommended</button><button data-t="menu">Menu</button></nav>
+  <div id="unsync"></div>
 
+    <section id="v-menu" hidden><section class="panel"><h2>Menu</h2><div class="mgrid" id="mgrid"></div></section><section class="panel" id="menuacct"><h2>Account, sync and backup</h2></section></section>
     <section id="v-dash">
+      <div id="gbox"><input type="search" id="gsearch" placeholder="Search anything: name, item, bill, expense..." aria-label="Search the app"><div id="gres"></div></div>
       <div id="dashcash"></div>
       <div id="todaybox"></div>
       <div class="cards" id="cards"></div>
@@ -199,6 +206,7 @@ body.staff #nav,body.staff #bkopen,body.staff #bkhint,body.staff #autobk,body.st
     </section>
 
     <section id="v-staff" hidden></section>
+    <div class="panel" id="staffacct" hidden></div>
     <section id="v-party" hidden>
       <div class="two">
         <div class="panel" id="plistpanel">
@@ -579,6 +587,7 @@ function kick(){clearTimeout(synTimer);synTimer=setTimeout(sync,200)}
 function txLabel(t,sup){return t.type==="cash"?"Cash purchase":t.type==="bill"?(sup?"Purchase bill":"Sale on credit"):(sup?"Payment made":"Payment received")}
 function txLine(t,sup){return [txLabel(t,sup),money(t.amount),fmt(t.date),t.ref&&("Bill "+t.ref),t.note].filter(Boolean).join(" \u00b7 ")}
 function renderSync(){
+  warnBox();
   var n=Q.length,bad=Q.filter(function(o){return o.err}),on=netOK&&navigator.onLine!==false;
   var t=[on?(syncing?"Syncing...":"Online"):"Offline"];
   t.push(n?n+(n===1?" change":" changes")+" waiting to upload":"All changes saved");
@@ -1401,6 +1410,7 @@ function renderAging(){
   A.appendChild(agingBox("Suppliers you have not bought from","Suppliers with no purchase bill for 30 days or more.",sup));
 }
 function renderDash(){
+  gsearch();
   function top(k){return ofKind(k).map(function(p){return{p:p,b:bal(p.id)}}).filter(function(x){return x.b>0}).sort(function(a,b){return b.b-a.b}).slice(0,8).map(function(x){return{a:x.p.name,p:x.p,m:x.p.phone,b:money(x.b),f:function(){go(k,x.p.id)}}})}
   var c=$("cards");c.textContent="";
   [["You owe suppliers",money(due("supplier")),"supplier"],["Customers owe you",money(due("customer")),"customer"]].forEach(function(d){
@@ -1499,9 +1509,10 @@ function render(){
   document.body.classList.toggle("staff",!!readOnly);$("v-staff").hidden=!readOnly;
   if(readOnly){UC={};renderStaff();return}
   $("fab").hidden=false;$("plistpanel").hidden=false;
-  document.querySelectorAll("#nav button[data-t]").forEach(function(b){b.className=b.dataset.t===tab?"on":""});
+  document.querySelectorAll("#nav button[data-t]").forEach(function(b){var t=b.dataset.t;b.classList.toggle("on",t===tab||(t==="menu"&&INMENU.indexOf(tab)>=0))});
+  placeAcct();$("v-menu").hidden=tab!=="menu"||readOnly;
   UC={};$("v-dash").hidden=tab!=="dash";$("v-analytics").hidden=tab!=="analytics";$("v-cash").hidden=tab!=="cash";$("v-activity").hidden=tab!=="activity";$("v-stock").hidden=tab!=="stock";$("v-exp").hidden=tab!=="exp";$("v-req").hidden=tab!=="req";$("v-party").hidden=tab!=="supplier"&&tab!=="customer";
-    if(tab==="dash")renderDash();else if(tab==="activity")renderActivity();else if(tab==="analytics")renderAn();else if(tab==="cash")renderCash();else if(tab==="stock")renderStock();else if(tab==="exp")renderExp();else if(tab==="req")renderReq();else renderParty();
+    if(tab==="dash")renderDash();else if(tab==="activity")renderActivity();else if(tab==="analytics")renderAn();else if(tab==="cash")renderCash();else if(tab==="menu")renderMenu();else if(tab==="stock")renderStock();else if(tab==="exp")renderExp();else if(tab==="req")renderReq();else renderParty();
   autoBk();
 }
 var TARGET=800*1024;
@@ -1795,12 +1806,13 @@ $("stkview").value="i";
 var ICONS={cash:"M2 6h20v12H2zM12 15a3 3 0 100-6 3 3 0 000 6z",analytics:"M4 20V10M10 20V4M16 20v-7M22 20H2",dash:"M3 11l9-8 9 8v10h-6v-6H9v6H3z",activity:"M3 12h4l3-8 4 16 3-8h4",supplier:"M2 6h11v10H2zM13 10h5l4 4v2h-9zM6 19h.1M18 19h.1",customer:"M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-5 15-5 16 0",stock:"M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10",exp:"M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2zM8 8h8M8 12h8",req:"M12 3l3 6 6 1-4.500 4 1 6-5.500-3-5.500 3 1-6L3 10l6-1z",ask:"M4 4h16v12H9l-5 4zM8 9h8M8 12h5"};
 [].forEach.call(document.querySelectorAll("#nav button"),function(b){b.insertAdjacentHTML("afterbegin",'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+ICONS[b.dataset.t||"ask"]+'"/></svg>')});
 // Phone back button: close a window, then leave an account, then go to the dashboard.
-function deep(){return !!document.querySelector("dialog[open]")||!!sel||tab!=="dash"}
+function deep(){return !!document.querySelector("dialog[open]")||!!sel||tab!=="dash"||pending()}
 function guard(){if(deep()&&history.state!=="g")history.pushState("g","")}
 document.addEventListener("click",function(){setTimeout(guard,0)});
 window.addEventListener("popstate",function(){
   var d=document.querySelectorAll("dialog[open]");
   if(d.length)d[d.length-1].close();else if(sel){sel=null;render()}else if(tab!=="dash"){tab="dash";render()}
+  else if(pending())alert("Some entries are not uploaded yet. Tap Sync now or save a backup before closing. Do not sign out or delete the app.");
   guard();
 });
 
@@ -2075,6 +2087,10 @@ function renderStaff(){
   var V=$("v-staff");V.textContent="";
   var p=sel&&pById(sel);
   if(p&&p.kind==="customer"){statement(V,p);return}
+  var tabs=el("div","srow");V.appendChild(tabs);
+  tabs.appendChild(sbtn("Customers \u00b7 \u0917\u094d\u0930\u093e\u0939\u0915",function(){stStock=false;renderStaff()},!stStock));
+  tabs.appendChild(sbtn("Stock \u00b7 \u0938\u093e\u092e\u093e\u0928",function(){stStock=true;renderStaff()},stStock));
+  if(stStock){staffStock(V);return}
   var i=inp("search",stQ,"Search name or phone");i.setAttribute("aria-label","Search customer");V.appendChild(i);
   var row=el("div","srow");V.appendChild(row);
   row.appendChild(sbtn("To pay \u00b7 \u092c\u093e\u0901\u0915\u0940",function(){stAll=false;renderStaff()},!stAll));
@@ -2212,6 +2228,60 @@ function renderCash(){
   if(!os.length)A.appendChild(el("div","empty","Accounts you add under Savings or Bank deposit show here."));
   os.forEach(function(o){var tot=0;Object.keys(SET.cash||{}).forEach(function(k){(SET.cash[k].out||[]).forEach(function(x){if(x.org===o.id)tot+=x.amt})});
     A.appendChild(itemRow({a:o.name,m:[o.type==="savings"?"Savings":"Bank",o.holder,o.acc&&"Account "+o.acc,o.phone].filter(Boolean).join(" \u00b7 "),b:money(tot)}))});
+}
+
+// ---- Menu page, app search, unsaved warning, staff stock ----
+var INMENU=["stock","exp","analytics","activity","req"];
+INMENU.forEach(function(t){document.querySelector('#nav button[data-t="'+t+'"]').classList.add("inm")});
+["dash","customer","supplier","cash","menu"].forEach(function(t){$("nav").appendChild(document.querySelector('#nav button[data-t="'+t+'"]'))});
+document.querySelector('#nav button[data-t="menu"]').insertAdjacentHTML("afterbegin",'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>');
+var ACCT=el("div");[$("who"),$("syncbar"),$("serr")].forEach(function(x){ACCT.appendChild(x)});$("menuacct").appendChild(ACCT);
+$("menuacct").appendChild($("bkhint"));$("menuacct").appendChild($("autobk"));
+function placeAcct(){var h=$(readOnly?"staffacct":"menuacct");if(ACCT.parentNode!==h)h.appendChild(ACCT);$("staffacct").hidden=!readOnly}
+function renderMenu(){
+  var G=$("mgrid");G.textContent="";
+  INMENU.forEach(function(t){var n=document.querySelector('#nav button[data-t="'+t+'"]');if(!n.hidden&&n.style.display!=="none")G.appendChild(sbtn(n.textContent,function(){go(t)}))});
+  [["Backup",function(){$("bkopen").click()}],["Settings",function(){$("setopen").click()}],["Assistant",function(){$("ask").click()}]].forEach(function(x){G.appendChild(sbtn(x[0],function(e){e.stopPropagation();x[1]()}))});
+}
+function pending(){return !!user&&!readOnly&&(Q.length>0||!!settingsDirty)}
+function warnBox(){
+  var B=$("unsync");B.textContent="";if(!pending())return;
+  var n=Q.length,p=el("div","panel");B.appendChild(p);
+  p.appendChild(el("div",null,(n?n+(n===1?" change":" changes"):"Some settings")+" not uploaded yet. Saved on this phone only, so do not sign out or delete the app."));
+  var bad=Q.filter(function(o){return o.err})[0];if(bad)p.appendChild(el("div","err","Upload error: "+bad.err));
+  var r=el("div","srow");p.appendChild(r);r.appendChild(sbtn("Sync now",function(){$("ssync").click()},true));
+  var b=sbtn("Backup",function(){$("bkopen").click()});b.className+=" bk";r.appendChild(b);
+}
+window.addEventListener("beforeunload",function(e){if(pending()){e.preventDefault();e.returnValue=""}});
+document.addEventListener("visibilitychange",function(){if(pending())kick()});
+function gsearch(){
+  var q=$("gsearch").value.trim().toLowerCase(),R=$("gres");R.textContent="";$("v-dash").classList.toggle("searching",!!q);
+  if(!q)return;
+  function hit(a){return a.filter(Boolean).join(" ").toLowerCase().indexOf(q)>=0}
+  var any=false;
+  function group(title,list,row){if(!list.length)return;any=true;var s=el("section","panel");s.appendChild(el("h2",null,title));list.slice(0,15).forEach(function(x){s.appendChild(itemRow(row(x)))});if(list.length>15)s.appendChild(el("div","sub","Type more to narrow down. "+list.length+" found."));R.appendChild(s)}
+  function open(t){return function(){$("gsearch").value="";go(t)}}
+  group("Pages",[["Customers","customer"],["Suppliers","supplier"],["Cash out","cash"],["Stock","stock"],["Expenses","exp"],["Analytics","analytics"],["Activity","activity"],["Recommended","req"],["Menu, settings, backup","menu"]].filter(function(x){return hit([x[0]])}),function(x){return{a:x[0],b:"Open",f:open(x[1])}});
+  group("Customers and suppliers",D.parties.filter(function(p){return hit([p.name,p.nickname,p.phone,p.address])}),function(p){return{a:p.name,p:p,m:p.kind==="customer"?"Customer":"Supplier",b:money(bal(p.id)),f:function(){$("gsearch").value="";go(p.kind,p.id)}}});
+  var it=stockItems().filter(function(o){return hit([o.n])});
+  if(it.length){any=true;var s=el("section","panel");s.appendChild(el("h2",null,"Stock items"));s.appendChild(stkTable(it.slice(0,15).map(function(o){return o.last}),false));R.appendChild(s)}
+  group("Entries",activities().filter(function(a){return a.t&&hit([a.p.name,a.t.ref,a.t.note,String(a.t.amount)])}),function(a){var x=actItem(a,false);x.x=null;return x});
+  group("Expenses",D.expenses.filter(function(e){return hit([e.category,e.paid_to,e.note,e.ref,String(e.amount)])}),function(e){return{a:e.category,m:[fmt(e.date),e.paid_to].filter(Boolean).join(" \u00b7 "),b:money(e.amount),f:function(){openExp(e)}}});
+  group("Recommended products",D.requests.filter(function(r){return hit([r.name,r.category,r.note])}),function(r){return{a:r.name,m:r.category,b:"Open",f:open("req")}});
+  if(!any)R.appendChild(el("div","empty","Nothing found."));
+}
+$("gsearch").oninput=gsearch;
+var stStock=false,skQ="";
+function staffStock(V){
+  var i=inp("search",skQ,"Search item");i.setAttribute("aria-label","Search item");V.appendChild(i);var L=el("div");V.appendChild(L);
+  function list(){
+    L.textContent="";var q=skQ.trim().toLowerCase(),t=el("table","stm"),h=t.insertRow();
+    ["Item \u00b7 \u0938\u093e\u092e\u093e\u0928","1 unit","1 piece"].forEach(function(x){h.appendChild(el("th",null,x))});
+    var it=stockItems().filter(function(o){return !q||o.n.toLowerCase().indexOf(q)>=0});
+    it.forEach(function(o){var x=o.last,r=t.insertRow(),s=sellUnit(x);r.insertCell().textContent=x.n;r.insertCell().textContent=s?money(s)+" /"+o.u:"-";r.insertCell().textContent=x.sp?money(x.sp):"-"});
+    L.appendChild(it.length?t:el("div","empty","No items found."));
+  }
+  i.oninput=function(){skQ=this.value;list()};list();
 }
 })();
 </script>
