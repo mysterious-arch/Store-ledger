@@ -1,4 +1,4 @@
-const CACHE = "store-ledger-v9";
+const CACHE = "store-ledger-v11";
 const SHELL = ["/", "/index.html", "/manifest.json", "/supabase.js", "/qrcode.js", "/icon-192.png", "/icon-512.png"];
 
 self.addEventListener("install", e => {
