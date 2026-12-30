@@ -531,6 +531,7 @@ function findDupParty(r){
     return (x.data||[]).filter(function(e){return !isMine(e.id)})[0]||null});
 }
 function doOp(op,blocked){
+  if(op.row)delete op.row.run; // screen-only running balance, not a database column
   var ok=function(){return true};
   if(XT[op.t])return doOpX(op);
   if(op.t==="party"){
@@ -2294,9 +2295,16 @@ function warnBox(){
   var B=$("unsync");B.textContent="";if(!pending())return;
   var n=Q.length,p=el("div","panel");B.appendChild(p);
   p.appendChild(el("div",null,(n?n+(n===1?" change":" changes"):"Some settings")+" not uploaded yet. Saved on this phone only, so do not sign out or delete the app."));
+  if(n){var det=el("details");det.appendChild(el("summary",null,"See what is waiting"));Q.forEach(function(o){det.appendChild(el("div","sub",waiting(o)))});p.appendChild(det)}
   var bad=Q.filter(function(o){return o.err})[0];if(bad)p.appendChild(el("div","err","Upload error: "+bad.err));
   var r=el("div","srow");p.appendChild(r);r.appendChild(sbtn("Sync now",function(){$("ssync").click()},true));
   var b=sbtn("Backup",function(){$("bkopen").click()});b.className+=" bk";r.appendChild(b);
+}
+function waiting(o){
+  var r=o.row||{},p=pOf(o.pid),t=o.t==="txn"&&tById(o.eid);
+  var what={txn:"Entry",party:"Account",stock:"Stock purchase",exp:"Expense",req:"Recommended product"}[o.t]||o.t;
+  var amt=r.amount||r.total||(t&&t.amount),date=r.date||(t&&t.date);
+  return[{ins:"New",upd:"Changed",del:"Deleted"}[o.k]+" "+what.toLowerCase(),r.name||(p&&p.name)||r.category,amt&&money(amt),date&&fmt(date)].filter(Boolean).join(" \u00b7 ");
 }
 window.addEventListener("beforeunload",function(e){if(pending()){e.preventDefault();e.returnValue=""}});
 document.addEventListener("visibilitychange",function(){if(pending())kick()});
